@@ -5,6 +5,3 @@ dist
 !.env.example
 *.local
 .DS_Store
-
-# Local API data (JSON database)
-server/data/

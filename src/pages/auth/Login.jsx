@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -14,7 +14,6 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useThemeMode } from '../../context/ThemeModeContext.jsx';
 import { homePathFor } from '../../config/navigation.js';
 import { PASSWORD_MIN } from '../../data/constants.js';
-import { getSetupStatus } from '../../services/api.js';
 import { login as s } from '../../styles/login.js';
 import { sidebar } from '../../styles/layout.js';
 import { text } from '../../styles/common.js';
@@ -79,7 +78,7 @@ function PasswordField({ label, value, onChange, autoComplete, helperText, error
 }
 
 /** Sign in with email + password. */
-function SignInForm({ onDone }) {
+function SignInForm({ onDone, onSwitchToSignup }) {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -114,6 +113,14 @@ function SignInForm({ onDone }) {
         endIcon={busy ? <CircularProgress size={18} color="inherit" /> : <ArrowRight size={18} />}>
         {busy ? 'Signing in…' : 'Sign in'}
       </Button>
+      <Box sx={{ mt: 2, textAlign: 'center' }}>
+        <Typography variant="body2" color="text.secondary">
+          Don&apos;t have an account?{' '}
+          <Button variant="text" size="small" onClick={onSwitchToSignup} sx={{ p: 0, minWidth: 0, textTransform: 'none', fontWeight: 600 }}>
+            Sign up
+          </Button>
+        </Typography>
+      </Box>
       <Box sx={[s.notice, { mt: 2.5 }]}>
         <Box sx={s.noticeIcon}><Info size={16} /></Box>
         <Typography variant="caption">
@@ -125,7 +132,7 @@ function SignInForm({ onDone }) {
 }
 
 /** First run only: create the first administrator account. */
-function SetupForm({ onDone }) {
+function SetupForm({ onDone, onSwitchToLogin }) {
   const { setup } = useAuth();
   const [form, setForm] = useState({ name: '', email: '', title: '', role: 'manager', password: '', confirm: '' });
   const [busy, setBusy] = useState(false);
@@ -188,6 +195,14 @@ function SetupForm({ onDone }) {
         endIcon={busy ? <CircularProgress size={18} color="inherit" /> : <ArrowRight size={18} />}>
         {busy ? 'Creating account…' : 'Create account & continue'}
       </Button>
+      <Box sx={{ mt: 2, textAlign: 'center' }}>
+        <Typography variant="body2" color="text.secondary">
+          Already have an account?{' '}
+          <Button variant="text" size="small" onClick={onSwitchToLogin} sx={{ p: 0, minWidth: 0, textTransform: 'none', fontWeight: 600 }}>
+            Sign in
+          </Button>
+        </Typography>
+      </Box>
     </Box>
   );
 }
@@ -196,16 +211,8 @@ export default function Login() {
   const { mode, toggleMode } = useThemeMode();
   const navigate = useNavigate();
   const location = useLocation();
-  const [view, setView] = useState('loading'); // loading | setup | login | error
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    getSetupStatus()
-      .then((res) => { if (active) setView(res?.needsSetup ? 'setup' : 'login'); })
-      .catch((err) => { if (active) { setError(err.message); setView('error'); } });
-    return () => { active = false; };
-  }, []);
+  const [view, setView] = useState('setup'); // setup | login | error
+  const [error] = useState('');
 
   const done = (user) => {
     const from = location.state?.from;
@@ -232,8 +239,8 @@ export default function Login() {
           </Box>
 
           {view === 'loading' && <Box sx={{ display: 'grid', placeItems: 'center', py: 6 }}><CircularProgress /></Box>}
-          {view === 'setup' && <SetupForm onDone={done} />}
-          {view === 'login' && <SignInForm onDone={done} />}
+          {view === 'setup' && <SetupForm onDone={done} onSwitchToLogin={() => setView('login')} />}
+          {view === 'login' && <SignInForm onDone={done} onSwitchToSignup={() => setView('setup')} />}
           {view === 'error' && <Alert severity="error">{error}</Alert>}
         </Box>
       </Box>

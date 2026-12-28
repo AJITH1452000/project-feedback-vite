@@ -207,7 +207,7 @@ export default function TopBar({ onOpenNav }) {
           <UserAvatar name={user?.name} size={32} />
           <Box sx={topbar.profileText}>
             <Typography variant="subtitle2" noWrap>{user?.name}</Typography>
-            <Typography variant="caption" noWrap sx={topbar.profileRole}>{user?.role === 'manager' ? 'Manager · full access' : user?.role === 'hr' ? 'HR / Admin' : user?.title}</Typography>
+            <Typography variant="caption" noWrap sx={topbar.profileRole}>{user?.role === 'manager' ? 'Manager' : user?.role === 'hr' ? 'HR / Admin' : user?.title}</Typography>
           </Box>
         </Box>
       </Box>

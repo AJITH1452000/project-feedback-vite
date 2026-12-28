@@ -163,7 +163,7 @@ export default function Settings() {
           <SectionCard title="Server connection" subtitle="Where workspace data comes from." icon={Database}
             action={<Pill tone={live === 'live' ? 'success' : 'warning'} dot>{live === 'live' ? 'Live' : live === 'offline' ? 'Offline' : 'Connecting'}</Pill>}>
             <Typography variant="body2" color="text.secondary">
-              API <Box component="code" sx={text.code}>{API_URL}</Box> · secure HttpOnly cookie session · real-time updates over WebSocket.
+              API <Box component="code" sx={text.code}>{API_URL}</Box> · real-time updates over WebSocket.
             </Typography>
           </SectionCard>
         </Box>

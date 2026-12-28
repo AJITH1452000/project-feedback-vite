@@ -1,23 +1,23 @@
 /**
- * API client — every call is a real HTTP request to the ProFeed API server (server/index.js).
- * Sessions use an HttpOnly cookie; mutating requests carry X-Requested-With for the CSRF guard.
- * In development Vite proxies /api and /socket.io to the API server (see vite.config.js).
+ * API client — connects to the backend configured by VITE_API_URL (default /api/v1).
+ * In development Vite proxies /api and /socket.io to API_PROXY_TARGET (see vite.config.js).
  */
 import { DEFAULT_REVIEW_SETTINGS } from '../data/constants.js';
 
-export const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
-/** Socket.IO server origin: same origin when the API is a relative path (e.g. "/api" behind the Vite proxy). */
+export const API_URL = (import.meta.env.VITE_API_URL || 'http://192.168.0.10:8007/api/v1').replace(/\/+$/, '');
+/** Socket.IO server origin: same origin when the API is a relative path (e.g. "/api/v1" behind the Vite proxy). */
 export const SOCKET_URL = /^https?:\/\//.test(API_URL) ? new URL(API_URL).origin : undefined;
 
 export const ENDPOINTS = {
-  setup: '/auth/setup',
+  setup: '/users/first-admin',
   login: '/auth/login',
+  refresh: '/auth/refresh',
   logout: '/auth/logout',
   session: '/auth/me',
-  password: '/auth/password',
+  password: '/users/me/password',
   projects: '/projects',
   users: '/users',
-  directory: '/users/directory',
+  directory: '/users',
   reviews: '/reviews',
   history: '/reviews/history',
   signals: '/insights/signals',
@@ -38,19 +38,131 @@ export class ApiError extends Error {
   }
 }
 
-async function http(path, { method = 'GET', body, signal } = {}) {
+const TOKEN_KEY = 'profeed_access_token';
+const REFRESH_KEY = 'profeed_refresh_token';
+const USER_KEY = 'profeed_user';
+
+const getToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
+const getRefreshToken = () => { try { return localStorage.getItem(REFRESH_KEY); } catch { return null; } };
+const setSession = ({ accessToken, refreshToken, user }) => {
+  try {
+    if (accessToken) localStorage.setItem(TOKEN_KEY, accessToken);
+    if (refreshToken) localStorage.setItem(REFRESH_KEY, refreshToken);
+    if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+  } catch { /* ignore storage errors */ }
+};
+const clearSession = () => {
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(REFRESH_KEY);
+    localStorage.removeItem(USER_KEY);
+  } catch { /* ignore storage errors */ }
+};
+const getStoredUser = () => {
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+};
+
+function normalizeRole(role) {
+  const r = String(role || '').toLowerCase();
+  if (r === 'admin' || r === 'manager' || r === 'project_manager') return 'manager';
+  if (r === 'hr') return 'hr';
+  return 'employee';
+}
+
+function normalizeUser(u) {
+  if (!u) return null;
+  const fullName = u.fullName || u.name || u.email || '';
+  const jobTitle = u.jobTitle || u.title || u.role || '';
+  const department = u.department || u.dept || '';
+  return {
+    ...u,
+    userId: u.userId ?? u.id,
+    n: u.n ?? fullName,
+    r: u.r ?? (normalizeRole(u.role) === 'manager' ? 'Lead' : 'Member'),
+    t: u.t ?? jobTitle,
+    name: fullName,
+    title: jobTitle,
+    dept: department,
+    role: normalizeRole(u.role),
+    rawRole: u.role,
+    active: u.active ?? (u.status ? String(u.status).toUpperCase() === 'ACTIVE' : true),
+  };
+}
+
+function extractErrorMessage(data, fallback) {
+  if (data?.message) return data.message;
+  if (data?.error) return data.error;
+  if (typeof data?.detail === 'string') return data.detail;
+  if (Array.isArray(data?.detail) && data.detail.length) {
+    return data.detail.map((e) => {
+      const field = Array.isArray(e?.loc) ? e.loc.filter((p) => p !== 'body').join('.') : '';
+      return field ? `${field}: ${e.msg}` : e?.msg;
+    }).filter(Boolean).join('; ') || fallback;
+  }
+  return fallback;
+}
+
+const NO_REFRESH_PATHS = new Set([ENDPOINTS.login, ENDPOINTS.refresh, ENDPOINTS.logout, ENDPOINTS.setup]);
+let refreshInFlight = null;
+
+/** Exchange refreshToken for a new accessToken + refreshToken (single-flight to avoid concurrent races). */
+async function refreshAccessToken() {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return null;
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      try {
+        const res = await fetch(`${API_URL}${ENDPOINTS.refresh}`, {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken }),
+        });
+        if (!res.ok) {
+          clearSession();
+          return null;
+        }
+        const json = await res.json().catch(() => null);
+        const tokens = json?.data ?? json;
+        if (!tokens?.accessToken) {
+          clearSession();
+          return null;
+        }
+        setSession({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken || refreshToken });
+        return tokens.accessToken;
+      } catch {
+        return null;
+      } finally {
+        refreshInFlight = null;
+      }
+    })();
+  }
+  return refreshInFlight;
+}
+
+async function http(path, { method = 'GET', body, signal, _retried = false } = {}) {
+  const token = getToken();
   let response;
   try {
     response = await fetch(`${API_URL}${path}`, {
       method,
-      credentials: 'include',
-      headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: {
+        Accept: 'application/json',
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: body ? JSON.stringify(body) : undefined,
       signal,
     });
   } catch (error) {
     if (error.name === 'AbortError') throw error;
-    throw new ApiError('Cannot reach the server. Is the API running? (npm run dev)', 0);
+    throw new ApiError('Cannot reach the backend API server.', 0);
+  }
+  if (response.status === 401 && !_retried && !NO_REFRESH_PATHS.has(path) && getRefreshToken()) {
+    const newToken = await refreshAccessToken();
+    if (newToken) return http(path, { method, body, signal, _retried: true });
   }
   if (response.status === 204) return null;
   const text = await response.text();
@@ -58,64 +170,275 @@ async function http(path, { method = 'GET', body, signal } = {}) {
   try { data = text ? JSON.parse(text) : null; } catch { data = null; }
   if (!response.ok) {
     const fallback = response.status === 401 ? 'Your session has expired. Please sign in again.'
-      : response.status >= 502 ? 'The API server is not responding. Start it with npm run dev.'
+      : response.status >= 502 ? 'The backend API server is not responding.'
         : `Request failed (${response.status}).`;
-    throw new ApiError(data?.message || data?.error || fallback, response.status);
+    throw new ApiError(extractErrorMessage(data, fallback), response.status);
   }
   return data && typeof data === 'object' && !Array.isArray(data) && 'data' in data ? data.data : data;
 }
 
 /* ------------------------------- Auth API ------------------------------ */
 
-/** { needsSetup } — true until the first account exists. */
-export const getSetupStatus = () => http(ENDPOINTS.setup);
-/** First run: create the first manager / HR account (signs in). */
-export const setupWorkspace = (input) => http(ENDPOINTS.setup, { method: 'POST', body: input });
-export const login = ({ email, password }) => http(ENDPOINTS.login, { method: 'POST', body: { email, password } });
-export const logout = () => http(ENDPOINTS.logout, { method: 'POST' }).catch(() => null);
-/** Current session or null (401 = signed out). Other failures propagate so the UI can show "server unavailable". */
-export async function restoreSession() {
+/** { needsSetup } — legacy helper. */
+export const getSetupStatus = () => Promise.resolve({ needsSetup: false });
+/** First run: POST /api/v1/users/first-admin (first admin is Manager). Signs in automatically if no token is returned. */
+export async function setupWorkspace(input) {
+  const email = String(input?.email || '').trim();
+  const password = String(input?.password || '');
+  const fullName = String(input?.fullName || input?.name || '').trim();
+  const created = await http(ENDPOINTS.setup, {
+    method: 'POST',
+    body: { email, password, fullName },
+  });
+  if (created?.accessToken || created?.refreshToken) {
+    const user = normalizeUser(created?.user || created);
+    setSession({ accessToken: created.accessToken, refreshToken: created.refreshToken, user });
+    return user;
+  }
+  return login({ email, password });
+}
+export async function login({ email, password }) {
+  const payload = await http(ENDPOINTS.login, { method: 'POST', body: { email, password } });
+  const user = normalizeUser(payload?.user || payload);
+  if (payload?.accessToken || payload?.refreshToken) {
+    setSession({ accessToken: payload.accessToken, refreshToken: payload.refreshToken, user });
+  } else {
+    setSession({ user });
+  }
+  return user;
+}
+/** Manually trigger POST /auth/refresh. */
+export const refreshSession = () => refreshAccessToken();
+/** Calls POST /auth/logout with Bearer token and always clears local session storage. */
+export async function logout() {
   try {
-    return await http(ENDPOINTS.session);
+    if (getToken()) await http(ENDPOINTS.logout, { method: 'POST' });
+  } catch {
+    // Ignore logout API errors; always clear local tokens.
+  } finally {
+    clearSession();
+  }
+}
+/** Calls GET /auth/me (refreshing token first if only refreshToken is stored). */
+export async function restoreSession() {
+  if (!getToken() && getRefreshToken()) {
+    const refreshed = await refreshAccessToken();
+    if (!refreshed) return null;
+  }
+  if (!getToken()) return null;
+  try {
+    const me = await http(ENDPOINTS.session);
+    const user = normalizeUser(me?.user || me);
+    setSession({ user });
+    return user;
   } catch (err) {
-    if (err.status === 401) return null;
+    if (err.status === 401) {
+      clearSession();
+      return null;
+    }
+    if (err.status === 404) return getStoredUser();
     throw err;
   }
 }
-export const changePassword = (current, next) => http(ENDPOINTS.password, { method: 'POST', body: { current, next } });
+/** POST /api/v1/users/me/password */
+export const changePassword = (currentPassword, newPassword) => http(ENDPOINTS.password, {
+  method: 'POST',
+  body: { currentPassword, newPassword },
+});
 
 /* ---------------------------- Workspace API ---------------------------- */
+
+/** Safe GET for workspace lists: keeps 401 propagating, logs and falls back to [] on other mismatches. */
+async function safeList(path, { signal } = {}) {
+  try {
+    const res = await http(path, { signal });
+    if (Array.isArray(res)) return res;
+    if (Array.isArray(res?.items)) return res.items;
+    return [];
+  } catch (err) {
+    if (err.status === 401) throw err;
+    console.warn(`[api] ${path} failed (${err.status}): ${err.message}`);
+    return [];
+  }
+}
 
 /** Everything the signed-in user may see. The server filters by role. */
 export async function fetchWorkspace(user, { signal } = {}) {
   const staff = user.role === 'manager' || user.role === 'hr';
-  const [projects, users, reviews, history, signals, notifications, settings, goals, goalPlans, people, cycles] = await Promise.all([
-    http(ENDPOINTS.projects, { signal }),
-    http(ENDPOINTS.users, { signal }),
-    http(ENDPOINTS.reviews, { signal }),
-    staff ? http(ENDPOINTS.history, { signal }) : [],
-    user.role === 'manager' ? http(ENDPOINTS.signals, { signal }).catch(() => []) : [],
-    http(ENDPOINTS.notifications, { signal }).catch(() => []),
+  const [projects, allUsers, reviews, history, signals, notifications, settings, goals, goalPlans, cycles] = await Promise.all([
+    safeList(ENDPOINTS.projects, { signal }),
+    safeList(`${ENDPOINTS.users}?offset=0&limit=100`, { signal }),
+    safeList(ENDPOINTS.reviews, { signal }),
+    staff ? safeList(ENDPOINTS.history, { signal }) : [],
+    user.role === 'manager' ? safeList(ENDPOINTS.signals, { signal }) : [],
+    safeList(ENDPOINTS.notifications, { signal }),
     http(ENDPOINTS.settings, { signal }).catch(() => DEFAULT_REVIEW_SETTINGS),
-    http(ENDPOINTS.goals, { signal }),
-    http(ENDPOINTS.goalPlans, { signal }),
-    staff ? http(ENDPOINTS.directory, { signal }) : [],
-    http(ENDPOINTS.cycles, { signal }),
+    safeList(ENDPOINTS.goals, { signal }),
+    safeList(ENDPOINTS.goalPlans, { signal }),
+    safeList(ENDPOINTS.cycles, { signal }),
   ]);
-  return { projects, users, reviews, history, signals, notifications, settings, goals, goalPlans, people, cycles };
+  const people = allUsers.map(normalizeUser);
+  const users = people.filter((u) => u.active !== false);
+  const normalizedProjects = await Promise.all(
+    projects.map(async (raw) => {
+      const p = normalizeProject(raw);
+      if (p?.t?.length || p?.id == null) return p;
+      try {
+        const members = await getProjectMembers(p.id);
+        const list = Array.isArray(members) ? members : Array.isArray(members?.items) ? members.items : [];
+        p.members = list;
+        p.t = list.filter((m) => m.active !== false).map((m) => m.employeeId ?? m.userId ?? m.id);
+      } catch (err) {
+        console.warn(`[api] /projects/${p.id}/members failed (${err.status}): ${err.message}`);
+      }
+      return p;
+    }),
+  );
+  return { projects: normalizedProjects, users, reviews, history, signals, notifications, settings, goals, goalPlans, people: staff ? people : [], cycles };
 }
 
 /* ------------------------------- People -------------------------------- */
-export const createUser = (input) => http(ENDPOINTS.users, { method: 'POST', body: input });
-export const updateUser = (id, changes) => http(`${ENDPOINTS.users}/${encodeURIComponent(id)}`, { method: 'PATCH', body: changes });
+function toBackendRole(role) {
+  const r = String(role || 'EMPLOYEE').toUpperCase();
+  if (['ADMIN', 'MANAGER', 'PROJECT_MANAGER', 'EMPLOYEE'].includes(r)) return r;
+  if (r === 'HR') return 'ADMIN';
+  return 'EMPLOYEE';
+}
 
-/* ---------------------------- Projects/reviews ------------------------- */
+/** GET /api/v1/users?offset&limit&role&search */
+export async function getUsers({ offset = 0, limit = 50, role, search } = {}, { signal } = {}) {
+  const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+  if (role) params.set('role', toBackendRole(role));
+  if (search) params.set('search', search);
+  const res = await http(`${ENDPOINTS.users}?${params.toString()}`, { signal });
+  const list = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : [];
+  return list.map(normalizeUser);
+}
+
+/** GET /api/v1/users/{user_id} */
+export const getUserById = async (userId) => normalizeUser(
+  await http(`${ENDPOINTS.users}/${encodeURIComponent(userId)}`),
+);
+
+/** POST /api/v1/users */
+export const createUser = async (input) => normalizeUser(
+  await http(ENDPOINTS.users, {
+    method: 'POST',
+    body: {
+      email: String(input.email || '').trim(),
+      password: String(input.password || ''),
+      fullName: String(input.fullName || input.name || '').trim(),
+      role: toBackendRole(input.role),
+      employeeCode: input.employeeCode ?? '',
+      department: input.department ?? input.dept ?? '',
+      jobTitle: input.jobTitle ?? input.title ?? '',
+      managerId: input.managerId != null && input.managerId !== '' ? Number(input.managerId) : 0,
+    },
+  }),
+);
+
+/** PUT /api/v1/users/{user_id} */
+export const updateUser = async (id, changes) => normalizeUser(
+  await http(`${ENDPOINTS.users}/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: {
+      email: changes.email,
+      fullName: changes.fullName ?? changes.name,
+      role: changes.role ? toBackendRole(changes.role) : undefined,
+      status: changes.status ?? (changes.active === false ? 'INACTIVE' : changes.active === true ? 'ACTIVE' : undefined),
+      employeeCode: changes.employeeCode,
+      department: changes.department ?? changes.dept,
+      jobTitle: changes.jobTitle ?? changes.title,
+      managerId: changes.managerId != null && changes.managerId !== '' ? Number(changes.managerId) : undefined,
+    },
+  }),
+);
+
+/* ------------------------------ Projects ------------------------------- */
+const titleCase = (v) => (v ? String(v).charAt(0).toUpperCase() + String(v).slice(1).toLowerCase() : v);
+
+function normalizeProject(p) {
+  if (!p) return p;
+  return {
+    ...p,
+    n: p.n ?? p.name ?? '',
+    c: p.c ?? p.clientName ?? '',
+    pr: p.pr ?? titleCase(p.priority || 'MEDIUM'),
+    s: p.s ?? p.startDate ?? '',
+    e: p.e ?? p.endDate ?? '',
+    t: Array.isArray(p.t) ? p.t : Array.isArray(p.memberIds) ? p.memberIds : [],
+  };
+}
+
+function toProjectPayload(input, { includeStatus = false } = {}) {
+  const currentUser = getStoredUser();
+  const payload = {
+    name: input.name ?? input.n ?? '',
+    clientName: input.clientName ?? input.c ?? '',
+    description: input.description ?? input.desc ?? '',
+    projectManagerId: Number(input.projectManagerId ?? currentUser?.id ?? 0),
+    startDate: input.startDate ?? input.s ?? null,
+    endDate: input.endDate ?? input.e ?? null,
+    priority: String(input.priority ?? input.pr ?? 'MEDIUM').toUpperCase(),
+  };
+  if (includeStatus && input.status != null) payload.status = input.status;
+  return payload;
+}
+
+/** GET /api/v1/projects/{project_id} */
+export const getProject = async (projectId) => normalizeProject(
+  await http(`${ENDPOINTS.projects}/${encodeURIComponent(projectId)}`),
+);
+
+/** POST /api/v1/projects — accepts either FastAPI fields or UI shorthand { n, c, pr, s, e, t }. */
+export async function createProject(input) {
+  const created = await http(ENDPOINTS.projects, { method: 'POST', body: toProjectPayload(input) });
+  const project = normalizeProject(created);
+  // If UI provided team member IDs (`t`), attach each member via POST /projects/{id}/members.
+  if (Array.isArray(input?.t) && input.t.length && project?.id != null) {
+    const startDate = input.startDate ?? input.s ?? null;
+    const endDate = input.endDate ?? input.e ?? null;
+    await Promise.allSettled(
+      input.t.map((employeeId) => addProjectMember(project.id, {
+        employeeId: Number(employeeId),
+        assignedRole: 'MEMBER',
+        startDate,
+        endDate,
+      })),
+    );
+    project.t = input.t;
+  }
+  return project;
+}
+
+/** PUT /api/v1/projects/{project_id} */
+export const updateProject = async (projectId, input) => normalizeProject(
+  await http(`${ENDPOINTS.projects}/${encodeURIComponent(projectId)}`, {
+    method: 'PUT',
+    body: toProjectPayload(input, { includeStatus: true }),
+  }),
+);
+
+/** GET /api/v1/projects/{project_id}/members */
+export const getProjectMembers = (projectId) => http(`${ENDPOINTS.projects}/${encodeURIComponent(projectId)}/members`);
+
+/** POST /api/v1/projects/{project_id}/members */
+export const addProjectMember = (projectId, { employeeId, assignedRole = 'MEMBER', startDate = null, endDate = null }) => http(
+  `${ENDPOINTS.projects}/${encodeURIComponent(projectId)}/members`,
+  { method: 'POST', body: { employeeId: Number(employeeId), assignedRole, startDate, endDate } },
+);
+
+/** DELETE /api/v1/projects/{project_id}/members/{employee_id} (204 No Content) */
+export const removeProjectMember = (projectId, employeeId) => http(
+  `${ENDPOINTS.projects}/${encodeURIComponent(projectId)}/members/${encodeURIComponent(employeeId)}`,
+  { method: 'DELETE' },
+);
+
+/* ---------------------------- Reviews/settings ------------------------- */
 /** Payload: { review, meta } → { review, historyItem } */
 export const createReview = (payload) => http(ENDPOINTS.reviews, { method: 'POST', body: payload });
 /** "Submit project feedback" form → { review, historyItem } */
 export const createQuickReview = (input) => http(ENDPOINTS.reviews, { method: 'POST', body: { quick: input } });
-/** { n, c, pr, s, e, t: [userIds] } → saved project */
-export const createProject = (input) => http(ENDPOINTS.projects, { method: 'POST', body: input });
 export const updateSignal = (id, changes) => http(`${ENDPOINTS.signals}/${encodeURIComponent(id)}`, { method: 'PATCH', body: changes });
 export const markNotificationsRead = (ids) => http(`${ENDPOINTS.notifications}/read`, { method: 'POST', body: { ids } });
 export const saveReviewSettings = (settings) => http(ENDPOINTS.settings, { method: 'PUT', body: settings });

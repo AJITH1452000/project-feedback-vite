@@ -60,11 +60,14 @@ export default function UserDialog({ open, onClose, mode = 'create', person, peo
     setCreated(null);
     if (mode === 'create') {
       setForm({
-        name: '', email: '', title: '', role: 'employee', track: 'Member', dept: '',
+        name: '', email: '', employeeCode: '', title: '', role: 'employee', track: 'Member', dept: '',
         managerId: user.role === 'manager' ? user.userId : managers[0]?.id ?? '', password: generatePassword(),
       });
     } else if (person) {
-      setForm({ name: person.n, email: person.email, title: person.t, role: person.role, track: person.r || 'Member', dept: person.dept || '', managerId: person.managerId ?? '', password: generatePassword() });
+      setForm({
+        name: person.n, email: person.email, employeeCode: person.employeeCode || '', title: person.t,
+        role: person.role, track: person.r || 'Member', dept: person.dept || '', managerId: person.managerId ?? '', password: generatePassword(),
+      });
     }
   }, [open, mode, person, user, managers]);
 
@@ -74,6 +77,7 @@ export default function UserDialog({ open, onClose, mode = 'create', person, peo
     : {
       name: (form.name || '').trim().length < 2 ? 'Enter the full name.' : '',
       email: !isEmail(form.email || '') ? 'Enter a valid email.' : '',
+      employeeCode: mode === 'create' && !(form.employeeCode || '').trim() ? 'Enter an employee ID.' : '',
       title: (form.title || '').trim().length < 2 ? 'Enter a job title.' : '',
       dept: !(form.dept || '').trim() ? 'Choose or type a department.' : '',
       managerId: form.role === 'employee' && !form.managerId ? 'Employees need a reporting manager.' : '',
@@ -89,12 +93,28 @@ export default function UserDialog({ open, onClose, mode = 'create', person, peo
     setError('');
     const onError = (err) => setError(err.message);
     if (mode === 'create') {
-      const input = { ...form, name: form.name.trim(), email: form.email.trim(), title: form.title.trim(), dept: form.dept.trim(), managerId: form.role === 'employee' ? form.managerId : null };
+      const input = {
+        ...form,
+        name: form.name.trim(),
+        email: form.email.trim(),
+        employeeCode: (form.employeeCode || '').trim(),
+        title: form.title.trim(),
+        dept: form.dept.trim(),
+        managerId: form.role === 'employee' ? form.managerId : null,
+      };
       createUser.mutate(input, { onSuccess: (p) => { setCreated({ person: p, password: form.password }); notify(`${p.n} can now sign in.`); }, onError });
     } else if (mode === 'password') {
       updateUser.mutate({ id: person.id, changes: { password: form.password } }, { onSuccess: () => { setCreated({ person, password: form.password }); notify('Password reset. They were signed out everywhere.'); }, onError });
     } else {
-      const changes = { name: form.name.trim(), email: form.email.trim(), title: form.title.trim(), track: form.track, dept: form.dept.trim(), managerId: form.role === 'employee' ? form.managerId : null };
+      const changes = {
+        name: form.name.trim(),
+        email: form.email.trim(),
+        employeeCode: (form.employeeCode || '').trim(),
+        title: form.title.trim(),
+        track: form.track,
+        dept: form.dept.trim(),
+        managerId: form.role === 'employee' ? form.managerId : null,
+      };
       if (isHr) changes.role = form.role;
       updateUser.mutate({ id: person.id, changes }, { onSuccess: () => { notify('Profile updated.'); onClose(); }, onError });
     }
@@ -143,6 +163,7 @@ export default function UserDialog({ open, onClose, mode = 'create', person, peo
               <Box sx={grid.form2}>
                 <TextField label="Full name" required autoFocus value={form.name || ''} onChange={(e) => set('name', e.target.value.slice(0, 80))} error={Boolean(show('name'))} helperText={show('name')} fullWidth />
                 <TextField label="Work email" type="email" required value={form.email || ''} onChange={(e) => set('email', e.target.value.slice(0, 120))} error={Boolean(show('email'))} helperText={show('email') || 'Used to sign in'} fullWidth />
+                <TextField label="Employee ID" required={mode === 'create'} value={form.employeeCode || ''} onChange={(e) => set('employeeCode', e.target.value.slice(0, 40))} error={Boolean(show('employeeCode'))} helperText={show('employeeCode') || 'Unique employee code'} placeholder="e.g. EMP001" fullWidth />
                 <TextField label="Job title" required value={form.title || ''} onChange={(e) => set('title', e.target.value.slice(0, 80))} error={Boolean(show('title'))} helperText={show('title')} placeholder="e.g. Backend developer" fullWidth />
                 <Autocomplete freeSolo options={DEPARTMENT_OPTIONS} value={form.dept || ''} onInputChange={(_, v) => set('dept', v.slice(0, 60))}
                   renderInput={(params) => <TextField {...params} label="Department" required error={Boolean(show('dept'))} helperText={show('dept')} />} />
