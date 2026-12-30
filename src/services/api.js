@@ -4,7 +4,9 @@
  */
 import { DEFAULT_REVIEW_SETTINGS } from '../data/constants.js';
 
-export const API_URL = (import.meta.env.VITE_API_URL || 'http://192.168.0.10:8007/api/v1').replace(/\/+$/, '');
+const RAW_API_URL = (import.meta.env.VITE_API_URL || 'http://203.88.119.83:8081/api/v1').replace(/\/+$/, '');
+// In local dev, use Vite's `/api` proxy so remote backend CORS rules don't block requests.
+export const API_URL = import.meta.env.DEV ? '/api/v1' : RAW_API_URL;
 /** Socket.IO server origin: same origin when the API is a relative path (e.g. "/api/v1" behind the Vite proxy). */
 export const SOCKET_URL = /^https?:\/\//.test(API_URL) ? new URL(API_URL).origin : undefined;
 
@@ -19,13 +21,15 @@ export const ENDPOINTS = {
   users: '/users',
   directory: '/users',
   reviews: '/reviews',
-  history: '/reviews/history',
-  signals: '/insights/signals',
+  history: null, // Not implemented on backend (calling /reviews/history triggers 422 review_id parse error)
+  signals: null, // Not implemented on backend
   notifications: '/notifications',
-  settings: '/settings/review',
+  notificationsReadAll: '/notifications/read-all',
+  settings: '/settings',
+  settingsWorkflow: '/settings/workflow',
   goals: '/goals',
-  goalPlans: '/goal-plans',
-  cycles: '/cycles',
+  goalPlans: null, // Not implemented on backend
+  cycles: '/reviews/periods',
   ai: '/ai/analyze',
 };
 
@@ -42,25 +46,25 @@ const TOKEN_KEY = 'profeed_access_token';
 const REFRESH_KEY = 'profeed_refresh_token';
 const USER_KEY = 'profeed_user';
 
-const getToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
-const getRefreshToken = () => { try { return localStorage.getItem(REFRESH_KEY); } catch { return null; } };
+const getToken = () => { try { return sessionStorage.getItem(TOKEN_KEY); } catch { return null; } };
+const getRefreshToken = () => { try { return sessionStorage.getItem(REFRESH_KEY); } catch { return null; } };
 const setSession = ({ accessToken, refreshToken, user }) => {
   try {
-    if (accessToken) localStorage.setItem(TOKEN_KEY, accessToken);
-    if (refreshToken) localStorage.setItem(REFRESH_KEY, refreshToken);
-    if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+    if (accessToken) sessionStorage.setItem(TOKEN_KEY, accessToken);
+    if (refreshToken) sessionStorage.setItem(REFRESH_KEY, refreshToken);
+    if (user) sessionStorage.setItem(USER_KEY, JSON.stringify(user));
   } catch { /* ignore storage errors */ }
 };
 const clearSession = () => {
   try {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(REFRESH_KEY);
-    localStorage.removeItem(USER_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(REFRESH_KEY);
+    sessionStorage.removeItem(USER_KEY);
   } catch { /* ignore storage errors */ }
 };
 const getStoredUser = () => {
   try {
-    const raw = localStorage.getItem(USER_KEY);
+    const raw = sessionStorage.getItem(USER_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch { return null; }
 };
@@ -265,18 +269,18 @@ async function safeList(path, { signal } = {}) {
 /** Everything the signed-in user may see. The server filters by role. */
 export async function fetchWorkspace(user, { signal } = {}) {
   const staff = user.role === 'manager' || user.role === 'hr';
-  const [projects, allUsers, reviews, history, signals, notifications, settings, goals, goalPlans, cycles] = await Promise.all([
+  const [projects, allUsers, reviews, notifications, settings, goals, cycles] = await Promise.all([
     safeList(ENDPOINTS.projects, { signal }),
     safeList(`${ENDPOINTS.users}?offset=0&limit=100`, { signal }),
     safeList(ENDPOINTS.reviews, { signal }),
-    staff ? safeList(ENDPOINTS.history, { signal }) : [],
-    user.role === 'manager' ? safeList(ENDPOINTS.signals, { signal }) : [],
     safeList(ENDPOINTS.notifications, { signal }),
     http(ENDPOINTS.settings, { signal }).catch(() => DEFAULT_REVIEW_SETTINGS),
     safeList(ENDPOINTS.goals, { signal }),
-    safeList(ENDPOINTS.goalPlans, { signal }),
     safeList(ENDPOINTS.cycles, { signal }),
   ]);
+  const history = [];
+  const signals = [];
+  const goalPlans = [];
   const people = allUsers.map(normalizeUser);
   const users = people.filter((u) => u.active !== false);
   const normalizedProjects = await Promise.all(
@@ -440,8 +444,13 @@ export const createReview = (payload) => http(ENDPOINTS.reviews, { method: 'POST
 /** "Submit project feedback" form → { review, historyItem } */
 export const createQuickReview = (input) => http(ENDPOINTS.reviews, { method: 'POST', body: { quick: input } });
 export const updateSignal = (id, changes) => http(`${ENDPOINTS.signals}/${encodeURIComponent(id)}`, { method: 'PATCH', body: changes });
-export const markNotificationsRead = (ids) => http(`${ENDPOINTS.notifications}/read`, { method: 'POST', body: { ids } });
-export const saveReviewSettings = (settings) => http(ENDPOINTS.settings, { method: 'PUT', body: settings });
+export const markNotificationsRead = (ids = []) => {
+  if (Array.isArray(ids) && ids.length === 1) {
+    return http(`${ENDPOINTS.notifications}/${encodeURIComponent(ids[0])}/read`, { method: 'POST', body: {} });
+  }
+  return http(ENDPOINTS.notificationsReadAll, { method: 'POST', body: {} });
+};
+export const saveReviewSettings = (settings) => http(ENDPOINTS.settingsWorkflow, { method: 'PUT', body: settings });
 
 /* -------------------------- Appraisal cycles (HR) ---------------------- */
 export const createCycle = (input) => http(ENDPOINTS.cycles, { method: 'POST', body: input });

@@ -1,7 +1,12 @@
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Step from '@mui/material/Step';
+import StepConnector, { stepConnectorClasses } from '@mui/material/StepConnector';
+import StepLabel from '@mui/material/StepLabel';
+import Stepper from '@mui/material/Stepper';
 import Typography from '@mui/material/Typography';
-import { BellRing, GitBranch, History, Plus } from 'lucide-react';
+import { styled } from '@mui/material/styles';
+import { BellRing, Check, GitBranch, History, Plus } from 'lucide-react';
 import { Pill, ScoreBadge, SectionCard, UserAvatar, toneForStatus } from '../../components/common/index.jsx';
 import ResponsiveTable from '../../components/common/ResponsiveTable.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -11,31 +16,96 @@ import { text } from '../../styles/common.js';
 import { feedback as s, people } from '../../styles/pages.js';
 
 const STEPS = [
-  { title: 'Manager drafts review', desc: 'Ratings, rationale and verified examples' },
-  { title: 'Employee responds', desc: 'Comments, achievements and context' },
-  { title: 'Discussion & acknowledgement', desc: 'Acknowledgement confirms discussion, not agreement' },
-  { title: 'Finalize & retain history', desc: 'Edits, timestamps and reviewer details stored' },
+  { title: 'Manager fills review form', desc: 'Details, work examples and growth notes' },
+  { title: 'Employee evaluation', desc: 'Employee adds comments, achievements and context' },
+  { title: 'Manager accepts or rejects', desc: 'Review employee evaluation before rating' },
+  { title: 'Performance rating & finalize', desc: 'Score the 4 areas, confirm discussion and save' },
 ];
+
+const WorkflowConnector = styled(StepConnector)(({ theme }) => ({
+  [`&.${stepConnectorClasses.alternativeLabel}`]: {
+    top: 17,
+    left: 'calc(-50% + 22px)',
+    right: 'calc(50% + 22px)',
+  },
+  [`&.${stepConnectorClasses.active} .${stepConnectorClasses.line}`]: {
+    background: theme.palette.brand.gradient,
+  },
+  [`&.${stepConnectorClasses.completed} .${stepConnectorClasses.line}`]: {
+    background: theme.palette.brand.gradient,
+  },
+  [`& .${stepConnectorClasses.line}`]: {
+    height: 3,
+    border: 0,
+    backgroundColor: theme.palette.surface.borderStrong,
+    borderRadius: 999,
+  },
+}));
+
+function WorkflowStepIcon({ active, completed, icon }) {
+  return (
+    <Box
+      sx={(theme) => ({
+        width: 34,
+        height: 34,
+        borderRadius: '50%',
+        display: 'grid',
+        placeItems: 'center',
+        fontWeight: 700,
+        fontSize: '0.82rem',
+        transition: 'all 200ms ease',
+        ...(completed || active
+          ? {
+            background: theme.palette.brand.gradient,
+            color: theme.palette.primary.contrastText,
+            boxShadow: active ? theme.palette.shadow.brand : 'none',
+          }
+          : {
+            bgcolor: theme.palette.surface.muted,
+            color: theme.palette.text.secondary,
+            border: `1.5px solid ${theme.palette.surface.borderStrong}`,
+          }),
+      })}
+    >
+      {completed ? <Check size={16} /> : icon}
+    </Box>
+  );
+}
 
 export function ReviewWorkflow({ currentStep = 1 }) {
   const { notify } = useToast();
   return (
-    <SectionCard title="Review workflow" subtitle="Keep feedback timely and auditable." icon={GitBranch}>
-      <Box>
-        {STEPS.map((step, i) => (
-          <Box key={step.title} sx={s.step}>
-            {i < STEPS.length - 1 && <Box sx={s.stepLine} />}
-            <Box sx={s.stepNum(i + 1 === currentStep)}>{i + 1}</Box>
-            <Box pt={0.5}>
-              <Typography variant="subtitle2">{step.title}</Typography>
-              <Typography variant="caption" color="text.secondary">{step.desc}</Typography>
-            </Box>
-          </Box>
-        ))}
+    <SectionCard
+      title="Review workflow"
+      subtitle="Keep feedback timely and auditable."
+      icon={GitBranch}
+      action={(
+        <Button size="small" variant="outlined" startIcon={<BellRing size={15} />} onClick={() => notify('Discussion reminder sent to the employee.')}>
+          Send discussion reminder
+        </Button>
+      )}
+    >
+      <Box sx={{ width: '100%', overflowX: 'auto', py: 0.5 }}>
+        <Stepper
+          activeStep={Math.max(0, currentStep - 1)}
+          alternativeLabel
+          connector={<WorkflowConnector />}
+          sx={{ minWidth: 560 }}
+        >
+          {STEPS.map((step) => (
+            <Step key={step.title}>
+              <StepLabel StepIconComponent={WorkflowStepIcon}>
+                <Typography variant="subtitle2" fontWeight={700} color="text.primary">
+                  {step.title}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" display="block" mt={0.25}>
+                  {step.desc}
+                </Typography>
+              </StepLabel>
+            </Step>
+          ))}
+        </Stepper>
       </Box>
-      <Button fullWidth variant="outlined" sx={{ mt: 2 }} startIcon={<BellRing size={16} />} onClick={() => notify('Discussion reminder sent to the employee.')}>
-        Send discussion reminder
-      </Button>
     </SectionCard>
   );
 }

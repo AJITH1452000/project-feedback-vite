@@ -41,7 +41,7 @@ export default function CycleDialog({ open, cycle, existing, departments, onClos
 
   useEffect(() => {
     if (open) { setForm(copy(cycle || newCycleTemplate(existing))); setTouched(false); save.reset(); }
-  }, [open, cycle]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, cycle]);
 
   const deptOptions = useMemo(() => [...new Set([...DEPARTMENT_OPTIONS, ...departments])].sort(), [departments]);
   const problems = cycleProblems({ ...cleanCycle(form), id: cycle?.id }, existing);

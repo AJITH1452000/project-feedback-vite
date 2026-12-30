@@ -13,16 +13,7 @@ export const fonts = {
 
 export const fontWeights = { regular: 400, medium: 500, semibold: 600, bold: 700, heavy: 800 };
 
-/**
- * Breakpoints cover every common device class:
- *  xs  0     small phones (320–479: iPhone SE, Galaxy Fold, mini)
- *  sm  480   large phones (480–767: Pro Max, Pixel XL, phablets / landscape phones)
- *  md  768   tablets portrait (iPad mini, iPad, Galaxy Tab)
- *  lg  1024  tablets landscape / small laptops (iPad Pro, Surface)
- *  xl  1280  laptops & desktops
- *  xxl 1600  large / ultra-wide desktops
- */
-export const breakpoints = { xs: 0, sm: 480, md: 768, lg: 1024, xl: 1280, xxl: 1600 };
+export { breakpoints, mediaQueries } from './breakpoints.js';
 
 export const radius = { xs: 6, sm: 8, md: 12, lg: 16, xl: 22, pill: 999 };
 

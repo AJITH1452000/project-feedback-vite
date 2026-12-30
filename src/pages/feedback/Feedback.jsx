@@ -8,9 +8,8 @@ import { Info } from 'lucide-react';
 import { PageHeader } from '../../components/common/index.jsx';
 import { useData } from '../../context/DataContext.jsx';
 import CreateReviewForm from './CreateReviewForm.jsx';
-import AiInsightsPanel from './AiInsightsPanel.jsx';
 import { RatingGuide, ReviewHistory, ReviewWorkflow } from './ReviewExtras.jsx';
-import { grid, page } from '../../styles/common.js';
+import { page } from '../../styles/common.js';
 import { feedback as s } from '../../styles/pages.js';
 
 const TABS = [
@@ -23,10 +22,12 @@ export default function Feedback() {
   const [params, setParams] = useSearchParams();
   const { history } = useData();
   const [quote, setQuote] = useState('');
+  const [workflowStep, setWorkflowStep] = useState(1);
   const tab = TABS.some((t) => t.value === params.get('tab')) ? params.get('tab') : 'create';
 
   const employee = Number(params.get('employee')) || null;
   const project = Number(params.get('project')) || null;
+  const templateId = params.get('template') || null;
   const preset = useMemo(() => (employee ? { userId: employee, projectId: project } : null), [employee, project]);
   const clearQuote = useCallback(() => setQuote(''), []);
 
@@ -41,24 +42,26 @@ export default function Feedback() {
       </Tabs>
 
       {tab === 'create' && (
-        <>
-          <Box sx={s.banner}>
+        <Box display="flex" flexDirection="column" gap={{ xs: 2, md: 2.5 }}>
+          <Box sx={[s.banner, { mb: 0 }]}>
             <Box sx={s.bannerIcon}><Info size={18} /></Box>
             <Box>
               <Typography variant="subtitle2">Review the evidence, not just the score.</Typography>
               <Typography variant="caption" color="text.secondary">
-                AI-collected communication signals are suggestions for your review — not verified facts or automatic ratings. Check context and let the employee respond.
+                Manager fills the form first → Employee submits their evaluation → Manager accepts or rejects → Performance rating unlocks.
               </Typography>
             </Box>
           </Box>
-          <Box sx={grid.mainAside}>
-            <CreateReviewForm preset={preset} injectedQuote={quote} onQuoteConsumed={clearQuote} onSubmitted={() => setTab('history')} />
-            <Box display="flex" flexDirection="column" gap={{ xs: 2, md: 2.5 }}>
-              <AiInsightsPanel onAddToRationale={setQuote} />
-              <ReviewWorkflow currentStep={1} />
-            </Box>
-          </Box>
-        </>
+          <ReviewWorkflow currentStep={workflowStep} />
+          <CreateReviewForm
+            preset={preset}
+            templateId={templateId}
+            injectedQuote={quote}
+            onQuoteConsumed={clearQuote}
+            onStageChange={setWorkflowStep}
+            onSubmitted={() => { setWorkflowStep(1); setTab('history'); }}
+          />
+        </Box>
       )}
       {tab === 'history' && <ReviewHistory history={history} onNewReview={() => setTab('create')} />}
       {tab === 'guide' && <RatingGuide />}

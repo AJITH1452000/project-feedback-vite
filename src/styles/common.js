@@ -1,7 +1,7 @@
 /**
  * Shared sx style maps. Every color, font, radius and shadow is read from the
  * theme (palette paths like 'text.secondary' or theme callbacks) — no raw values.
- * Responsive objects ({ xs, sm, md, lg, xl, xxl }) compile to media queries.
+ * Responsive objects ({ xs, sm, md, lg, xl }) compile to media queries.
  */
 import { alpha, keyframes } from '@mui/material/styles';
 
@@ -49,12 +49,12 @@ export const grid = {
   },
   cards: {
     display: 'grid',
-    gap: { xs: 2, md: 2.5 },
+    gap: { xs: 1.75, sm: 2, lg: 2.5 },
     gridTemplateColumns: {
       xs: 'minmax(0, 1fr)',
-      md: 'repeat(2, minmax(0, 1fr))',
-      xl: 'repeat(3, minmax(0, 1fr))',
-      xxl: 'repeat(4, minmax(0, 1fr))',
+      sm: 'repeat(2, minmax(0, 1fr))',
+      lg: 'repeat(3, minmax(0, 1fr))',
+      xl: 'repeat(4, minmax(0, 1fr))',
     },
   },
   form2: {

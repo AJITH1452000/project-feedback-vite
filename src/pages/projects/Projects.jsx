@@ -30,7 +30,7 @@ import {
 import ProjectDialog from '../../components/project/ProjectDialog.jsx';
 import { useData } from '../../context/DataContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
-import { addProjectMember, removeProjectMember } from '../../services/api.js';
+import { useAddProjectMember, useRemoveProjectMember } from '../../hooks/queries/projects.js';
 import {
   EmptyState, FilterChips, PageHeader, Pill, ScoreBadge, UserAvatar, toneForPriority,
 } from '../../components/common/index.jsx';
@@ -43,8 +43,10 @@ const PRIORITIES = ['All', 'High', 'Medium', 'Low'];
 export default function Projects() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const { projects, users, reviews, reload } = useData();
+  const { projects, users, reviews } = useData();
   const { notify } = useToast();
+  const addMember = useAddProjectMember();
+  const removeMember = useRemoveProjectMember();
   const [priority, setPriority] = useState('All');
   const [viewMode, setViewMode] = useState('grid'); // grid | list
   const [expandedId, setExpandedId] = useState(null);
@@ -53,10 +55,10 @@ export default function Projects() {
   const [memberProject, setMemberProject] = useState(null);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
   const [assignedRole, setAssignedRole] = useState('MEMBER');
-  const [addingMember, setAddingMember] = useState(false);
   const [removeTarget, setRemoveTarget] = useState(null);
-  const [removingMember, setRemovingMember] = useState(false);
   const query = params.get('q') || '';
+  const addingMember = addMember.isPending;
+  const removingMember = removeMember.isPending;
 
   const availableEmployees = useMemo(() => {
     if (!memberProject) return [];
@@ -73,9 +75,9 @@ export default function Projects() {
   async function submitAddMember(event) {
     event.preventDefault();
     if (!memberProject || !selectedEmployeeId) return;
-    setAddingMember(true);
     try {
-      await addProjectMember(memberProject.id, {
+      await addMember.mutateAsync({
+        projectId: memberProject.id,
         employeeId: Number(selectedEmployeeId),
         assignedRole: assignedRole.trim() || 'MEMBER',
         startDate: memberProject.s || null,
@@ -83,26 +85,22 @@ export default function Projects() {
       });
       notify('Team member added.');
       setMemberProject(null);
-      reload();
     } catch (err) {
       notify(err.message || 'Could not add team member.', 'error');
-    } finally {
-      setAddingMember(false);
     }
   }
 
   async function confirmRemoveMember() {
     if (!removeTarget) return;
-    setRemovingMember(true);
     try {
-      await removeProjectMember(removeTarget.project.id, removeTarget.member.id);
+      await removeMember.mutateAsync({
+        projectId: removeTarget.project.id,
+        employeeId: removeTarget.member.id,
+      });
       notify(`${removeTarget.member.n} removed from ${removeTarget.project.n}.`);
       setRemoveTarget(null);
-      reload();
     } catch (err) {
       notify(err.message || 'Could not remove team member.', 'error');
-    } finally {
-      setRemovingMember(false);
     }
   }
 
@@ -455,11 +453,7 @@ export default function Projects() {
           </Box>
         )
       ) : (
-        <EmptyState title="No projects match" description="Try another priority, clear your search, or create a new project."
-          action={<Box display="flex" gap={1} flexWrap="wrap" justifyContent="center">
-            <Button onClick={() => { setPriority('All'); setQuery(''); }}>Clear filters</Button>
-            <Button variant="contained" startIcon={<FolderPlus size={16} />} onClick={() => setCreateOpen(true)}>New project</Button>
-          </Box>} />
+        <EmptyState title="No projects match" description="Try another priority, clear your search, or create a new project." />
       )}
 
       <ProjectDialog open={createOpen} onClose={() => setCreateOpen(false)} onCreated={() => { setPriority('All'); setQuery(''); }} />

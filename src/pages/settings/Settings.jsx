@@ -6,7 +6,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { Database, KeyRound, Moon, Palette, Settings2, Sun, UserRound } from 'lucide-react';
+import { BellRing, Database, KeyRound, Moon, Palette, Settings2, Sparkles, Sun, UserRound } from 'lucide-react';
 import { PageHeader, Pill, SectionCard, UserAvatar } from '../../components/common/index.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useData } from '../../context/DataContext.jsx';
@@ -126,6 +126,7 @@ function PasswordCard() {
 export default function Settings() {
   const { user, isManager, isHr } = useAuth();
   const { mode, setMode } = useThemeMode();
+  const { notify, toastStyle, setToastStyle } = useToast();
   const { live } = useData();
 
   return (
@@ -135,16 +136,44 @@ export default function Settings() {
         <Box sx={page.stack}>
           {(isManager || isHr) && <ReviewSettingsCard />}
           <SectionCard title="Appearance" subtitle="Choose the display that works best for you." icon={Palette}>
-            <Box sx={s.modeGrid} role="radiogroup" aria-label="Color theme">
-              {[{ value: 'light', label: 'Light', icon: Sun }, { value: 'dark', label: 'Dark', icon: Moon }].map(({ value, label, icon: Icon }) => (
-                <Box key={value} component="button" type="button" role="radio" aria-checked={mode === value} sx={s.modeOption(mode === value)} onClick={() => setMode(value)}>
-                  <Icon size={18} />
-                  <Box>
-                    <Typography variant="subtitle2">{label} mode</Typography>
-                    <Typography variant="caption" color="text.secondary">{value === 'light' ? 'Bright, high-contrast surfaces' : 'Easy on the eyes at night'}</Typography>
+            <Box display="flex" flexDirection="column" gap={2.5}>
+              <Box sx={s.modeGrid} role="radiogroup" aria-label="Color theme">
+                {[{ value: 'light', label: 'Light', icon: Sun }, { value: 'dark', label: 'Dark', icon: Moon }].map(({ value, label, icon: Icon }) => (
+                  <Box key={value} component="button" type="button" role="radio" aria-checked={mode === value} sx={s.modeOption(mode === value)} onClick={() => setMode(value)}>
+                    <Icon size={18} />
+                    <Box>
+                      <Typography variant="subtitle2">{label} mode</Typography>
+                      <Typography variant="caption" color="text.secondary">{value === 'light' ? 'Bright, high-contrast surfaces' : 'Easy on the eyes at night'}</Typography>
+                    </Box>
                   </Box>
+                ))}
+              </Box>
+
+              <Box>
+                <Typography variant="subtitle2" mb={1}>Response notification style</Typography>
+                <Box sx={s.modeGrid} role="radiogroup" aria-label="Notification style">
+                  {[
+                    { value: 'animated', label: 'Animated result (New)', desc: 'Full FeedbackResult mascot & confetti modal', icon: Sparkles },
+                    { value: 'toast', label: 'Compact toast (Classic)', desc: 'Subtle top-right checkmark toast banner', icon: BellRing },
+                  ].map(({ value, label, desc, icon: Icon }) => (
+                    <Box key={value} component="button" type="button" role="radio" aria-checked={toastStyle === value} sx={s.modeOption(toastStyle === value)} onClick={() => setToastStyle(value)}>
+                      <Icon size={18} />
+                      <Box>
+                        <Typography variant="subtitle2">{label}</Typography>
+                        <Typography variant="caption" color="text.secondary">{desc}</Typography>
+                      </Box>
+                    </Box>
+                  ))}
                 </Box>
-              ))}
+                <Box display="flex" gap={1} flexWrap="wrap" mt={1.5}>
+                  <Button size="small" variant="outlined" color="success" onClick={() => notify('Profile updated successfully.', 'success', { rating: 5 })}>
+                    Preview Success
+                  </Button>
+                  <Button size="small" variant="outlined" color="error" onClick={() => notify('Could not save changes. Please try again.', 'error')}>
+                    Preview Error
+                  </Button>
+                </Box>
+              </Box>
             </Box>
           </SectionCard>
         </Box>

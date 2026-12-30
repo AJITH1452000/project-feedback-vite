@@ -11,9 +11,6 @@ export const can = (user, action) => ({
   manageUsers: user?.role === 'manager' || user?.role === 'hr',
 })[action] === true;
 
-/** Keeps sign-in / sign-out in sync across browser tabs (the session cookie is shared). */
-const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('profeed-auth') : null;
-
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [status, setStatus] = useState('checking'); // checking | ready | offline
@@ -33,20 +30,9 @@ export function AuthProvider({ children }) {
 
   useEffect(() => { check(); }, [check]);
 
-  useEffect(() => {
-    if (!channel) return undefined;
-    const onMessage = (event) => {
-      if (event.data?.type === 'logout') setUser(null);
-      if (event.data?.type === 'login') check();
-    };
-    channel.addEventListener('message', onMessage);
-    return () => channel.removeEventListener('message', onMessage);
-  }, [check]);
-
   const signedIn = useCallback((account) => {
     setUser(account);
     setStatus('ready');
-    channel?.postMessage({ type: 'login' });
     return account;
   }, []);
 
@@ -57,7 +43,6 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     await api.logout();
     setUser(null);
-    channel?.postMessage({ type: 'logout' });
   }, []);
 
   const value = useMemo(() => ({

@@ -29,7 +29,7 @@ const SCALE = [...RATING_PRINCIPLES].sort((a, b) => a.level - b.level).map((r) =
  * mode "self"    → employee self-assessment (plan action selfAssess)
  * mode "manager" → manager performance evaluation with improvement suggestions (plan action evaluate)
  */
-export default function RatingDialog({ open, onClose, mode, plan, goals, ownerName, hrReview }) {
+export default function RatingDialog({ open, onClose, mode, plan, goals, ownerName, hrReview: _hrReview }) {
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
   const planAction = useGoalPlanAction();

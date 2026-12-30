@@ -20,6 +20,7 @@ const Reports = lazy(() => import('../pages/reports/Reports.jsx'));
 const Settings = lazy(() => import('../pages/settings/Settings.jsx'));
 const MyPerformance = lazy(() => import('../pages/profile/MyPerformance.jsx'));
 const Goals = lazy(() => import('../pages/goals/Goals.jsx'));
+const Templates = lazy(() => import('../pages/templates/Templates.jsx'));
 const HrReview = lazy(() => import('../pages/hr/HrReview.jsx'));
 const Cycles = lazy(() => import('../pages/cycles/Cycles.jsx'));
 const Users = lazy(() => import('../pages/users/Users.jsx'));
@@ -79,6 +80,7 @@ export default function App() {
           <Route path="reports" element={<RequireAuth roles={manager}><Reports /></RequireAuth>} />
           <Route path="me" element={<RequireAuth roles={['employee']}><MyPerformance /></RequireAuth>} />
           <Route path="goals" element={<Goals />} />
+          <Route path="templates" element={<RequireAuth roles={['manager', 'hr']}><Templates /></RequireAuth>} />
           <Route path="goals/:userId" element={<RequireAuth roles={['manager', 'hr']}><Goals /></RequireAuth>} />
           <Route path="hr-review" element={<RequireAuth roles={['hr']}><HrReview /></RequireAuth>} />
           <Route path="cycles" element={<RequireAuth roles={['hr']}><Cycles /></RequireAuth>} />

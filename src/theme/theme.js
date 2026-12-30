@@ -1,7 +1,7 @@
 import { alpha, createTheme } from '@mui/material/styles';
-import { breakpoints, fonts, fontWeights, motion, palettes, radius } from './tokens.js';
+import { breakpoints, fonts, fontWeights, mediaQueries, motion, palettes, radius } from './tokens.js';
 
-const up = (key) => `@media (min-width:${breakpoints[key]}px)`;
+const up = (key) => mediaQueries[key];
 
 /** Fluid type scale: small phones → tablets → desktops. */
 function buildTypography() {
@@ -41,7 +41,7 @@ export function createAppTheme(mode = 'light') {
     typography: buildTypography(),
     shape: { borderRadius: radius.md },
     // sx multiplies numeric borderRadius by shape.borderRadius, so sx-facing radii are px strings.
-    tokens: { radius: Object.fromEntries(Object.entries(radius).map(([k, v]) => [k, `${v}px`])), motion, fonts, fontWeights },
+    tokens: { radius: Object.fromEntries(Object.entries(radius).map(([k, v]) => [k, `${v}px`])), motion, fonts, fontWeights, mediaQueries },
   });
 
   theme.components = {
