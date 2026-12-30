@@ -19,10 +19,11 @@ import { FilterChips, UserAvatar } from '../common/index.jsx';
 import { useData } from '../../context/DataContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { dialog, grid, text } from '../../styles/common.js';
-import { projectDialog as s } from '../../styles/pages.js';
+import { projectDialog as projectDialogStyles } from '../../styles/pages.js';
 
 // Local calendar date (toISOString would use UTC and can show yesterday in IST).
-const localIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const localIso = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => localIso(new Date());
 const plusMonths = (months) => {
   const d = new Date();
@@ -41,7 +42,10 @@ export default function ProjectDialog({ open, onClose, onCreated }) {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (open) { setForm(emptyForm()); setError(''); }
+    if (open) {
+      setForm(emptyForm());
+      setError('');
+    }
   }, [open]);
 
   const set = (key, value) => setForm((cur) => ({ ...cur, [key]: value }));
@@ -57,7 +61,9 @@ export default function ProjectDialog({ open, onClose, onCreated }) {
     setError('');
     try {
       const project = await addProject({ ...form, n: form.n.trim(), c: form.c.trim() });
-      notify(`Project “${project.n}” created with ${project.t.length} team member${project.t.length === 1 ? '' : 's'}.`);
+      notify(
+        `Project “${project.n}” created with ${project.t.length} team member${project.t.length === 1 ? '' : 's'}.`,
+      );
       onCreated?.(project);
       onClose();
     } catch (err) {
@@ -68,60 +74,124 @@ export default function ProjectDialog({ open, onClose, onCreated }) {
   }
 
   return (
-    <Dialog open={open} onClose={saving ? undefined : onClose} fullScreen={fullScreen} fullWidth maxWidth="md" aria-labelledby="project-dialog-title">
+    <Dialog
+      open={open}
+      onClose={saving ? undefined : onClose}
+      fullScreen={fullScreen}
+      fullWidth
+      maxWidth="md"
+      aria-labelledby="project-dialog-title"
+    >
       <Box component="form" onSubmit={submit} noValidate>
         <DialogTitle id="project-dialog-title" sx={dialog.title} component="div">
           <Box display="flex" gap={1.5} alignItems="center">
-            <Box sx={s.icon}><FolderPlus size={20} /></Box>
+            <Box sx={projectDialogStyles.icon}>
+              <FolderPlus size={20} />
+            </Box>
             <Box>
               <Typography variant="h3">New project</Typography>
-              <Typography variant="body2" sx={dialog.subtitle}>Set up the engagement and assign its delivery team.</Typography>
+              <Typography variant="body2" sx={dialog.subtitle}>
+                Set up the engagement and assign its delivery team.
+              </Typography>
             </Box>
           </Box>
-          <IconButton onClick={onClose} aria-label="Close" disabled={saving}><X size={18} /></IconButton>
+          <IconButton onClick={onClose} aria-label="Close" disabled={saving}>
+            <X size={18} />
+          </IconButton>
         </DialogTitle>
 
         <DialogContent sx={dialog.content}>
           <Box sx={grid.form2}>
-            <TextField label="Project name" required autoFocus value={form.n} onChange={(e) => set('n', e.target.value.slice(0, 80))}
-              placeholder="e.g. Partner Onboarding Portal" fullWidth />
-            <TextField label="Client" required value={form.c} onChange={(e) => set('c', e.target.value.slice(0, 80))}
-              placeholder="e.g. Northwind Traders" fullWidth />
-            <TextField label="Start date" type="date" required value={form.s} onChange={(e) => set('s', e.target.value)}
-              InputLabelProps={{ shrink: true }} fullWidth />
-            <TextField label="End date" type="date" required value={form.e} onChange={(e) => set('e', e.target.value)}
-              InputLabelProps={{ shrink: true }} inputProps={{ min: form.s }} fullWidth />
+            <TextField
+              label="Project name"
+              required
+              autoFocus
+              value={form.n}
+              onChange={(e) => set('n', e.target.value.slice(0, 80))}
+              placeholder="e.g. Partner Onboarding Portal"
+              fullWidth
+            />
+            <TextField
+              label="Client"
+              required
+              value={form.c}
+              onChange={(e) => set('c', e.target.value.slice(0, 80))}
+              placeholder="e.g. Northwind Traders"
+              fullWidth
+            />
+            <TextField
+              label="Start date"
+              type="date"
+              required
+              value={form.s}
+              onChange={(e) => set('s', e.target.value)}
+              InputLabelProps={{ shrink: true }}
+              fullWidth
+            />
+            <TextField
+              label="End date"
+              type="date"
+              required
+              value={form.e}
+              onChange={(e) => set('e', e.target.value)}
+              InputLabelProps={{ shrink: true }}
+              inputProps={{ min: form.s }}
+              fullWidth
+            />
           </Box>
 
           <Box>
-            <Typography variant="subtitle2" sx={text.label}>Priority</Typography>
-            <FilterChips label="Priority" value={form.pr} onChange={(v) => set('pr', v)} options={['High', 'Medium', 'Low']} />
+            <Typography variant="subtitle2" sx={text.label}>
+              Priority
+            </Typography>
+            <FilterChips
+              label="Priority"
+              value={form.pr}
+              onChange={(v) => set('pr', v)}
+              options={['High', 'Medium', 'Low']}
+            />
           </Box>
 
           <Autocomplete
             multiple
             options={users}
             value={selected}
-            onChange={(_, value) => set('t', value.map((u) => u.id))}
+            onChange={(_, value) =>
+              set(
+                't',
+                value.map((u) => u.id),
+              )
+            }
             getOptionLabel={(u) => u.n}
             isOptionEqualToValue={(a, b) => a.id === b.id}
             disableCloseOnSelect
             renderOption={({ key, ...props }, u) => (
-              <Box component="li" key={key} {...props} sx={s.option}>
+              <Box component="li" key={key} {...props} sx={projectDialogStyles.option}>
                 <UserAvatar name={u.n} size={30} />
                 <Box minWidth={0}>
-                  <Typography variant="body2" fontWeight={600}>{u.n}</Typography>
-                  <Typography variant="caption" color="text.secondary">{u.t} · {u.r}</Typography>
+                  <Typography variant="subtitle2">{u.n}</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {u.t} · {u.r}
+                  </Typography>
                 </Box>
               </Box>
             )}
-            renderTags={(value, getTagProps) => value.map((u, index) => {
-              const { key, ...tagProps } = getTagProps({ index });
-              return <Chip key={key} {...tagProps} size="small" label={u.n} avatar={<UserAvatar name={u.n} size={20} />} />;
-            })}
+            renderTags={(value, getTagProps) =>
+              value.map((u, index) => {
+                const { key, ...tagProps } = getTagProps({ index });
+                return (
+                  <Chip key={key} {...tagProps} size="small" label={u.n} avatar={<UserAvatar name={u.n} size={20} />} />
+                );
+              })
+            }
             renderInput={(params) => (
-              <TextField {...params} label="Team members" required placeholder={selected.length ? '' : 'Search people…'}
-                helperText="The first member is shown as the project lead." />
+              <TextField
+                {...params}
+                label="Team members"
+                required
+                placeholder={selected.length ? '' : 'Search people…'}
+                helperText="The first member is shown as the project lead."
+              />
             )}
           />
 
@@ -129,9 +199,15 @@ export default function ProjectDialog({ open, onClose, onCreated }) {
         </DialogContent>
 
         <DialogActions sx={dialog.actions}>
-          <Button variant="outlined" onClick={onClose} disabled={saving}>Cancel</Button>
-          <Button type="submit" variant="contained" disabled={saving}
-            startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <FolderPlus size={16} />}>
+          <Button variant="outlined" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={saving}
+            startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <FolderPlus size={16} />}
+          >
             {saving ? 'Creating…' : 'Create project'}
           </Button>
         </DialogActions>

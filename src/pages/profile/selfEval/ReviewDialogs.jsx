@@ -6,11 +6,11 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Typography from '@mui/material/Typography';
-import { alpha } from '@mui/material/styles';
 import { Clock, Edit3, FileText, Send } from 'lucide-react';
 import { Pill } from '../../../components/common/index.jsx';
 import { f1 } from '../../../data/selectors.js';
-import { gradientBtn, isGoalComplete } from './helpers.js';
+import { selfEval as selfEvalStyles } from '../../../styles/selfEval.js';
+import { isGoalComplete } from './helpers.js';
 
 export function ReviewAllDialog({
   open,
@@ -29,11 +29,13 @@ export function ReviewAllDialog({
 }) {
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
-      <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2 }}>
-        <Box display="flex" alignItems="center" gap={1.25}>
-          <FileText size={20} color="#6754EB" />
+      <DialogTitle sx={selfEvalStyles.dialogTitle}>
+        <Box sx={selfEvalStyles.dialogTitleRow}>
+          <FileText size={20} />
           <Box>
-            <Typography variant="h4" fontWeight={700}>Review All Evaluations</Typography>
+            <Typography variant="h4" color="text.primary">
+              Review All Evaluations
+            </Typography>
             <Typography variant="caption" color="text.secondary">
               {completedCount} of {goals.length} completed ({completionPct}%)
             </Typography>
@@ -43,30 +45,24 @@ export function ReviewAllDialog({
           {allComplete ? `${f1(weightedScore)} / 5 (${performancePct}%)` : 'Incomplete'}
         </Pill>
       </DialogTitle>
-      <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {goals.map((g, i) => {
-          const ev = entries[g.id] || {};
-          const complete = isGoalComplete(ev);
-          const wScore = ((Number(ev.rating) || 0) * g.weightage) / 100;
+      <DialogContent dividers sx={selfEvalStyles.dialogContent}>
+        {goals.map((goal, index) => {
+          const entry = entries[goal.id] || {};
+          const complete = isGoalComplete(entry);
+          const weightedPts = ((Number(entry.rating) || 0) * goal.weightage) / 100;
           return (
-            <Box
-              key={g.id}
-              sx={(theme) => ({
-                p: 2,
-                borderRadius: '12px',
-                border: `1px solid ${complete ? theme.palette.surface.border : alpha('#E08A12', 0.45)}`,
-                bgcolor: theme.palette.surface.subtle,
-              })}
-            >
-              <Box display="flex" justifyContent="space-between" alignItems="flex-start" gap={1.5} flexWrap="wrap">
+            <Box key={goal.id} sx={selfEvalStyles.dialogItem(complete)}>
+              <Box sx={selfEvalStyles.dialogItemHead}>
                 <Box minWidth={0} flex={1}>
-                  <Typography variant="subtitle2" fontWeight={700}>{i + 1}. {g.title}</Typography>
-                  <Box display="flex" flexWrap="wrap" gap={1} mt={0.75}>
-                    <Pill tone="primary">Weightage: {g.weightage}%</Pill>
-                    <Pill tone={ev.rating ? 'success' : 'warning'}>
-                      Rating: {ev.rating ? `${ev.rating} / 5` : 'Pending'}
+                  <Typography variant="subtitle2">
+                    {index + 1}. {goal.title}
+                  </Typography>
+                  <Box sx={selfEvalStyles.dialogPills}>
+                    <Pill tone="primary">Weightage: {goal.weightage}%</Pill>
+                    <Pill tone={entry.rating ? 'success' : 'warning'}>
+                      Rating: {entry.rating ? `${entry.rating} / 5` : 'Pending'}
                     </Pill>
-                    <Pill tone="info">Weighted Score: {wScore.toFixed(2)}</Pill>
+                    <Pill tone="info">Weighted Score: {weightedPts.toFixed(2)}</Pill>
                   </Box>
                 </Box>
                 {!isReadOnly && (
@@ -74,33 +70,33 @@ export function ReviewAllDialog({
                     size="small"
                     variant="outlined"
                     startIcon={<Edit3 size={14} />}
-                    onClick={() => onEditGoal(i)}
-                    sx={{ borderRadius: '8px', textTransform: 'none' }}
+                    onClick={() => onEditGoal(index)}
                   >
                     Edit
                   </Button>
                 )}
               </Box>
               <Typography variant="body2" color="text.secondary" mt={1.25}>
-                <b>Achievements:</b> {ev.achievements?.trim() || 'Not provided yet.'}
+                <b>Achievements:</b> {entry.achievements?.trim() || 'Not provided yet.'}
               </Typography>
-              {ev.evidence?.trim() && (
+              {entry.evidence?.trim() && (
                 <Typography variant="caption" color="text.secondary" display="block" mt={0.75}>
-                  <b>Supporting evidence:</b> {ev.evidence}
+                  <b>Supporting evidence:</b> {entry.evidence}
                 </Typography>
               )}
             </Box>
           );
         })}
       </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2, justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
-        <Typography variant="caption" color="text.secondary" display="inline-flex" alignItems="center" gap={0.75}>
-          <Clock size={14} /> Overall Weighted Score: <b>{allComplete ? `${f1(weightedScore)} / 5 (${performancePct}%)` : 'Complete all goals to calculate'}</b>
+      <DialogActions sx={selfEvalStyles.dialogActions}>
+        <Typography variant="caption" color="text.secondary" sx={selfEvalStyles.dialogMeta}>
+          <Clock size={14} /> Overall Weighted Score:{' '}
+          <b>{allComplete ? `${f1(weightedScore)} / 5 (${performancePct}%)` : 'Complete all goals to calculate'}</b>
         </Typography>
-        <Box display="flex" gap={1}>
-          <Button onClick={onClose} sx={{ textTransform: 'none' }}>Close</Button>
+        <Box sx={selfEvalStyles.actionGroup}>
+          <Button onClick={onClose}>Close</Button>
           {!isReadOnly && (
-            <Button variant="contained" disabled={submitting} onClick={onSubmit} sx={gradientBtn}>
+            <Button variant="contained" disabled={submitting} onClick={onSubmit} sx={selfEvalStyles.primaryBtn}>
               Submit Evaluation to Manager
             </Button>
           )}
@@ -125,11 +121,14 @@ export function SubmitConfirmDialog({
       <DialogContent>
         <Typography variant="body2" color="text.secondary">
           You are submitting <b>{goalCount} goals</b> with an overall weighted self-rating of{' '}
-          <b>{f1(weightedScore)} / 5 ({performancePct}%)</b>. After submission, your evaluation becomes read-only while awaiting manager review.
+          <b>
+            {f1(weightedScore)} / 5 ({performancePct}%)
+          </b>
+          . After submission, your evaluation becomes read-only while awaiting manager review.
         </Typography>
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5 }}>
-        <Button onClick={onClose} disabled={submitting} sx={{ textTransform: 'none' }}>
+      <DialogActions sx={selfEvalStyles.confirmActions}>
+        <Button onClick={onClose} disabled={submitting}>
           Cancel
         </Button>
         <Button
@@ -137,7 +136,7 @@ export function SubmitConfirmDialog({
           disabled={submitting}
           startIcon={submitting ? <CircularProgress size={14} color="inherit" /> : <Send size={15} />}
           onClick={onConfirm}
-          sx={gradientBtn}
+          sx={selfEvalStyles.primaryBtn}
         >
           {submitting ? 'Submitting…' : 'Confirm & Submit'}
         </Button>

@@ -26,14 +26,23 @@ const compare = (a, b) => {
  * Optional: pageSize (enables pagination), defaultSort ({ key, dir }).
  * Without those props it behaves exactly as before.
  */
-export default function ResponsiveTable({ columns, rows, getKey = (row) => row.id, emptyText = 'No records found.', pageSize, defaultSort }) {
+export default function ResponsiveTable({
+  columns,
+  rows,
+  getKey = (row) => row.id,
+  emptyText = 'No records found.',
+  pageSize,
+  defaultSort,
+}) {
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down('md'));
   const [sort, setSort] = useState(defaultSort || null);
   const [page, setPage] = useState(0);
   const [perPage, setPerPage] = useState(pageSize || 0);
 
-  useEffect(() => { setPage(0); }, [rows.length, sort]);
+  useEffect(() => {
+    setPage(0);
+  }, [rows.length, sort]);
 
   const sorted = useMemo(() => {
     const col = sort && columns.find((c) => c.key === sort.key);
@@ -43,18 +52,32 @@ export default function ResponsiveTable({ columns, rows, getKey = (row) => row.i
   }, [rows, sort, columns]);
 
   const visible = perPage ? sorted.slice(page * perPage, page * perPage + perPage) : sorted;
-  const toggleSort = (key) => setSort((cur) => (cur?.key === key ? { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
+  const toggleSort = (key) =>
+    setSort((cur) => (cur?.key === key ? { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }));
 
-  const pager = pageSize && rows.length > pageSize ? (
-    <TablePagination
-      component="div" count={rows.length} page={Math.min(page, Math.max(0, Math.ceil(rows.length / perPage) - 1))} rowsPerPage={perPage}
-      onPageChange={(_, p) => setPage(p)} onRowsPerPageChange={(e) => { setPerPage(Number(e.target.value)); setPage(0); }}
-      rowsPerPageOptions={[...new Set([pageSize, 10, 25, 50])].sort((a, b) => a - b)}
-    />
-  ) : null;
+  const pager =
+    pageSize && rows.length > pageSize ? (
+      <TablePagination
+        component="div"
+        count={rows.length}
+        page={Math.min(page, Math.max(0, Math.ceil(rows.length / perPage) - 1))}
+        rowsPerPage={perPage}
+        onPageChange={(_, p) => setPage(p)}
+        onRowsPerPageChange={(e) => {
+          setPerPage(Number(e.target.value));
+          setPage(0);
+        }}
+        rowsPerPageOptions={[...new Set([pageSize, 10, 25, 50])].sort((a, b) => a - b)}
+      />
+    ) : null;
 
   if (isPhone) {
-    if (!rows.length) return <Typography variant="body2" sx={table.emptyCell}>{emptyText}</Typography>;
+    if (!rows.length)
+      return (
+        <Typography variant="body2" sx={table.emptyCell}>
+          {emptyText}
+        </Typography>
+      );
     const primary = columns.find((c) => c.primary) || columns[0];
     const rest = columns.filter((c) => c !== primary);
     return (
@@ -65,8 +88,12 @@ export default function ResponsiveTable({ columns, rows, getKey = (row) => row.i
               <Box>{primary.render ? primary.render(row) : row[primary.key]}</Box>
               {rest.map((col) => (
                 <Box key={col.key} sx={table.mobileRow}>
-                  <Typography variant="caption" sx={table.mobileLabel}>{col.label}</Typography>
-                  <Box textAlign="right" minWidth={0}>{col.render ? col.render(row) : row[col.key]}</Box>
+                  <Typography variant="caption" sx={table.mobileLabel}>
+                    {col.label}
+                  </Typography>
+                  <Box textAlign="right" minWidth={0}>
+                    {col.render ? col.render(row) : row[col.key]}
+                  </Box>
                 </Box>
               ))}
             </Box>
@@ -86,23 +113,37 @@ export default function ResponsiveTable({ columns, rows, getKey = (row) => row.i
               {columns.map((col) => (
                 <TableCell key={col.key} align={col.align} sortDirection={sort?.key === col.key ? sort.dir : false}>
                   {col.sortValue ? (
-                    <TableSortLabel active={sort?.key === col.key} direction={sort?.key === col.key ? sort.dir : 'asc'} onClick={() => toggleSort(col.key)}>
+                    <TableSortLabel
+                      active={sort?.key === col.key}
+                      direction={sort?.key === col.key ? sort.dir : 'asc'}
+                      onClick={() => toggleSort(col.key)}
+                    >
                       {col.label}
                     </TableSortLabel>
-                  ) : col.label}
+                  ) : (
+                    col.label
+                  )}
                 </TableCell>
               ))}
             </TableRow>
           </TableHead>
           <TableBody>
-            {visible.length ? visible.map((row) => (
-              <TableRow key={getKey(row)}>
-                {columns.map((col) => (
-                  <TableCell key={col.key} align={col.align}>{col.render ? col.render(row) : row[col.key]}</TableCell>
-                ))}
+            {visible.length ? (
+              visible.map((row) => (
+                <TableRow key={getKey(row)}>
+                  {columns.map((col) => (
+                    <TableCell key={col.key} align={col.align}>
+                      {col.render ? col.render(row) : row[col.key]}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : (
+              <TableRow>
+                <TableCell colSpan={columns.length} sx={table.emptyCell}>
+                  {emptyText}
+                </TableCell>
               </TableRow>
-            )) : (
-              <TableRow><TableCell colSpan={columns.length} sx={table.emptyCell}>{emptyText}</TableCell></TableRow>
             )}
           </TableBody>
         </Table>

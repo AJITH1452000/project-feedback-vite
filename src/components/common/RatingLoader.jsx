@@ -1,115 +1,181 @@
 import React, { useId } from 'react';
 
 // The rating is an illustration. Only the status message is announced.
-export default function RatingLoader({
-  label = 'Loading feedback',
-  theme = 'light',
-  section = false,
-  delayMs = 0,
-}) {
+export default function RatingLoader({ label = 'Loading feedback', theme = 'light', section = false, delayMs = 0 }) {
   const uid = 'rating' + useId().replace(/:/g, '') + '-';
-  const paint = name => 'url(#' + uid + name + ')';
+  const paint = (name) => 'url(#' + uid + name + ')';
   const star = '#' + uid + 'star';
   return (
-    <div role="status" aria-atomic="true" className="pf-rating" data-theme={theme}
-      data-section={section || undefined} style={{ '--wait': delayMs + 'ms' }}>
+    <div
+      role="status"
+      aria-atomic="true"
+      className="pf-rating"
+      data-theme={theme}
+      data-section={section || undefined}
+      style={{ '--wait': delayMs + 'ms' }}
+    >
       <style>{styles}</style>
       <div className="pf-rating-body">
         <svg aria-hidden="true" focusable="false" viewBox="0 0 360 245">
           <defs>
-            <radialGradient id={uid+'violet'} cx=".27" cy=".03" r="1.1">
-              <stop stopColor="#c49bff"/><stop offset=".29" stopColor="#9866ff"/>
-              <stop offset=".69" stopColor="#6741f7"/><stop offset=".91" stopColor="#482be0"/>
-              <stop offset="1" stopColor="#7461ff"/>
+            <radialGradient id={uid + 'violet'} cx=".27" cy=".03" r="1.1">
+              <stop stopColor="#c49bff" />
+              <stop offset=".29" stopColor="#9866ff" />
+              <stop offset=".69" stopColor="#6741f7" />
+              <stop offset=".91" stopColor="#482be0" />
+              <stop offset="1" stopColor="#7461ff" />
             </radialGradient>
-            <linearGradient id={uid+'rim'} x2=".2" y2="1">
-              <stop stopColor="#faeaff"/><stop offset=".47" stopColor="#886aff"/><stop offset="1" stopColor="#3922ba"/>
+            <linearGradient id={uid + 'rim'} x2=".2" y2="1">
+              <stop stopColor="#faeaff" />
+              <stop offset=".47" stopColor="#886aff" />
+              <stop offset="1" stopColor="#3922ba" />
             </linearGradient>
-            <linearGradient id={uid+'gold'} x1=".18" x2=".66" y2="1">
-              <stop stopColor="#fff6a5"/><stop offset=".35" stopColor="#ffda43"/>
-              <stop offset=".72" stopColor="#ffb108"/><stop offset="1" stopColor="#ff9100"/>
+            <linearGradient id={uid + 'gold'} x1=".18" x2=".66" y2="1">
+              <stop stopColor="#fff6a5" />
+              <stop offset=".35" stopColor="#ffda43" />
+              <stop offset=".72" stopColor="#ffb108" />
+              <stop offset="1" stopColor="#ff9100" />
             </linearGradient>
-            <linearGradient id={uid+'empty'} x2=".25" y2="1">
-              <stop stopColor="var(--ice)"/><stop offset="1" stopColor="var(--shade)"/>
+            <linearGradient id={uid + 'empty'} x2=".25" y2="1">
+              <stop stopColor="var(--ice)" />
+              <stop offset="1" stopColor="var(--shade)" />
             </linearGradient>
-            <radialGradient id={uid+'blush'}>
-              <stop stopColor="#ff99ce"/><stop offset="1" stopColor="#ff78c1" stopOpacity="0"/>
+            <radialGradient id={uid + 'blush'}>
+              <stop stopColor="#ff99ce" />
+              <stop offset="1" stopColor="#ff78c1" stopOpacity="0" />
             </radialGradient>
-            <radialGradient id={uid+'shadow'}>
-              <stop stopColor="#4928bf" stopOpacity=".23"/><stop offset="1" stopColor="#6547e7" stopOpacity="0"/>
+            <radialGradient id={uid + 'shadow'}>
+              <stop stopColor="#4928bf" stopOpacity=".23" />
+              <stop offset="1" stopColor="#6547e7" stopOpacity="0" />
             </radialGradient>
-            <filter id={uid+'soft'} x="-60%" y="-60%" width="220%" height="240%" colorInterpolationFilters="sRGB">
-              <feDropShadow dy="6" stdDeviation="5" floodColor="#422697" floodOpacity=".15"/>
+            <filter id={uid + 'soft'} x="-60%" y="-60%" width="220%" height="240%" colorInterpolationFilters="sRGB">
+              <feDropShadow dy="6" stdDeviation="5" floodColor="#422697" floodOpacity=".15" />
             </filter>
-            <path id={uid+'star'} d="M-4-18Q0-26 4-18L7.9-10.4Q8.5-9.4 10-9.2L18.5-7.8Q27-6.5 20-.1L14.1 5.7Q13.3 6.6 13.5 8L14.9 16.4Q16.3 25 8.6 20.8L1.4 17Q0 16.2-1.4 17L-8.6 20.8Q-16.3 25-14.9 16.4L-13.5 8Q-13.3 6.6-14.1 5.7L-20-.1Q-27-6.5-18.5-7.8L-10-9.2Q-8.5-9.4-7.9-10.4Z"/>
-            <path id={uid+'spark'} d="M0-12Q1.6-1.7 11 0Q1.6 1.7 0 12Q-1.6 1.7-11 0Q-1.6-1.7 0-12Z"/>
+            <path
+              id={uid + 'star'}
+              d="M-4-18Q0-26 4-18L7.9-10.4Q8.5-9.4 10-9.2L18.5-7.8Q27-6.5 20-.1L14.1 5.7Q13.3 6.6 13.5 8L14.9 16.4Q16.3 25 8.6 20.8L1.4 17Q0 16.2-1.4 17L-8.6 20.8Q-16.3 25-14.9 16.4L-13.5 8Q-13.3 6.6-14.1 5.7L-20-.1Q-27-6.5-18.5-7.8L-10-9.2Q-8.5-9.4-7.9-10.4Z"
+            />
+            <path id={uid + 'spark'} d="M0-12Q1.6-1.7 11 0Q1.6 1.7 0 12Q-1.6 1.7-11 0Q-1.6-1.7 0-12Z" />
           </defs>
 
-          <ellipse className="pr-shadow" cx="180" cy="162" rx="71" ry="8" fill={paint('shadow')}/>
-          {[[72,75,1,'#ffbd16'],[280,46,.93,'#9970ff'],[295,62,.48,'#ad8dff'],[269,134,.76,'#ffbc24'],[100,129,.58,'#9275ff']].map(([x,y,k,color],i)=>
+          <ellipse className="pr-shadow" cx="180" cy="162" rx="71" ry="8" fill={paint('shadow')} />
+          {[
+            [72, 75, 1, '#ffbd16'],
+            [280, 46, 0.93, '#9970ff'],
+            [295, 62, 0.48, '#ad8dff'],
+            [269, 134, 0.76, '#ffbc24'],
+            [100, 129, 0.58, '#9275ff'],
+          ].map(([x, y, k, color], i) => (
             <g key={x} transform={`translate(${x} ${y}) scale(${k})`}>
-              <use className="pr-spark" style={{'--time':-i*.33+'s'}} href={'#'+uid+'spark'} fill={color}/>
+              <use className="pr-spark" style={{ '--time': -i * 0.33 + 's' }} href={'#' + uid + 'spark'} fill={color} />
             </g>
-          )}
+          ))}
           <g className="pr-mascot">
-            <path d="M154 30H206Q245 30 245 69V88Q245 128 206 128H165L141 143Q134 147 135 139L137 124Q115 118 115 88V69Q115 30 154 30Z"
-              fill={paint('violet')} stroke={paint('rim')} strokeWidth="2.3" filter={paint('soft')}/>
-            <path d="M124 58Q130 36 157 36H181" stroke="#fff" opacity=".36" strokeWidth="3.5" strokeLinecap="round" fill="none"/>
-            <path d="M130 48Q135 42 143 40" stroke="#fff" opacity=".6" strokeWidth="3.3" strokeLinecap="round" fill="none"/>
+            <path
+              d="M154 30H206Q245 30 245 69V88Q245 128 206 128H165L141 143Q134 147 135 139L137 124Q115 118 115 88V69Q115 30 154 30Z"
+              fill={paint('violet')}
+              stroke={paint('rim')}
+              strokeWidth="2.3"
+              filter={paint('soft')}
+            />
+            <path
+              d="M124 58Q130 36 157 36H181"
+              stroke="#fff"
+              opacity=".36"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              fill="none"
+            />
+            <path
+              d="M130 48Q135 42 143 40"
+              stroke="#fff"
+              opacity=".6"
+              strokeWidth="3.3"
+              strokeLinecap="round"
+              fill="none"
+            />
             <g className="pr-face">
-              {[154,206].map((x,i)=>
+              {[154, 206].map((x, i) => (
                 <g key={x} transform={`translate(${x} 74)`}>
-                  <ellipse cx={i?10:-10} cy="15" rx="13" ry="7.5" fill={paint('blush')}/>
+                  <ellipse cx={i ? 10 : -10} cy="15" rx="13" ry="7.5" fill={paint('blush')} />
                   <g className="pr-eyes">
-                    <ellipse rx="6" ry="9.3" fill="#fff"/>
+                    <ellipse rx="6" ry="9.3" fill="#fff" />
                   </g>
                   <g className="pr-joy">
-                    <path d="M-8 2Q0-12 8 2" fill="none" stroke="#fff" strokeWidth="6.5" strokeLinecap="round"/>
+                    <path d="M-8 2Q0-12 8 2" fill="none" stroke="#fff" strokeWidth="6.5" strokeLinecap="round" />
                   </g>
                   <g className="pr-wow">
-                    <use href={star} transform="scale(.64)" fill={paint('gold')} stroke="#fff6ba" strokeWidth="1.7"/>
+                    <use href={star} transform="scale(.64)" fill={paint('gold')} stroke="#fff6ba" strokeWidth="1.7" />
                   </g>
                 </g>
-              )}
-              <path className="pr-smile" d="M170 91Q180 102 190 91" stroke="#fff" strokeWidth="4.7" fill="none" strokeLinecap="round"/>
+              ))}
+              <path
+                className="pr-smile"
+                d="M170 91Q180 102 190 91"
+                stroke="#fff"
+                strokeWidth="4.7"
+                fill="none"
+                strokeLinecap="round"
+              />
               <g className="pr-laugh">
-                <path d="M165 91Q165 88 169 89Q180 91 191 89Q195 88 195 91C194 113 166 113 165 91" fill="#2a196f"/>
-                <path d="M171 102Q180 95 189 102Q180 111 171 102" fill="#ff86ad"/>
-                <path d="M168 89Q180 91 192 89Q191 94 180 94Q169 94 168 89" fill="white"/>
+                <path d="M165 91Q165 88 169 89Q180 91 191 89Q195 88 195 91C194 113 166 113 165 91" fill="#2a196f" />
+                <path d="M171 102Q180 95 189 102Q180 111 171 102" fill="#ff86ad" />
+                <path d="M168 89Q180 91 192 89Q191 94 180 94Q169 94 168 89" fill="white" />
               </g>
             </g>
           </g>
 
           {Array.from({ length: 14 }, (_, i) => {
-            const angle = (i * 360 / 14) * Math.PI / 180;
-            const x = Math.cos(angle), y = Math.sin(angle);
+            const angle = (((i * 360) / 14) * Math.PI) / 180;
+            const x = Math.cos(angle),
+              y = Math.sin(angle);
             return (
-              <g key={i} transform={`translate(${180+66*x} ${80+48*y})`}>
-                <g className="pr-burst" style={{'--x': x*(55+16*(i%3))+'px','--y': y*41+'px'}}>
-                  <rect x="-2.5" y="-5" width="5" height={i%2?10:5} rx="2.5" transform={'rotate('+i*51+')'}
-                    fill={['#a47bff','#ffad12','#3acbea','#ff80a8'][i%4]}/>
+              <g key={i} transform={`translate(${180 + 66 * x} ${80 + 48 * y})`}>
+                <g className="pr-burst" style={{ '--x': x * (55 + 16 * (i % 3)) + 'px', '--y': y * 41 + 'px' }}>
+                  <rect
+                    x="-2.5"
+                    y="-5"
+                    width="5"
+                    height={i % 2 ? 10 : 5}
+                    rx="2.5"
+                    transform={'rotate(' + i * 51 + ')'}
+                    fill={['#a47bff', '#ffad12', '#3acbea', '#ff80a8'][i % 4]}
+                  />
                 </g>
               </g>
             );
           })}
 
-          {[0,1,2,3,4].map(i=>
-            <g key={i} transform={`translate(${68+56*i} 205)`}>
-              <g className="pr-bounce" style={{'--n':i, '--light':'pr-light'+i}}>
-                <use href={star} fill="var(--edge)" y="2.6"/>
-                <use href={star} fill={paint('empty')}/>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <g key={i} transform={`translate(${68 + 56 * i} 205)`}>
+              <g className="pr-bounce" style={{ '--n': i, '--light': 'pr-light' + i }}>
+                <use href={star} fill="var(--edge)" y="2.6" />
+                <use href={star} fill={paint('empty')} />
                 <g className="pr-reset">
                   <g className="pr-fill">
-                    <use href={star} fill="#ed8801" y="2.6"/>
-                    <use href={star} fill={paint('gold')} stroke="#ffc038" strokeWidth=".7"/>
-                    <path d="M-17-5L-10-6M-5-10L-1-18" stroke="#fff7b2" strokeWidth="2.3" strokeLinecap="round" fill="none"/>
+                    <use href={star} fill="#ed8801" y="2.6" />
+                    <use href={star} fill={paint('gold')} stroke="#ffc038" strokeWidth=".7" />
+                    <path
+                      d="M-17-5L-10-6M-5-10L-1-18"
+                      stroke="#fff7b2"
+                      strokeWidth="2.3"
+                      strokeLinecap="round"
+                      fill="none"
+                    />
                   </g>
                 </g>
               </g>
             </g>
-          )}
+          ))}
         </svg>
-        <div className="pf-rating-label">{label}<span aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></div>
+        <div className="pf-rating-label">
+          {label}
+          <span aria-hidden="true">
+            <i>.</i>
+            <i>.</i>
+            <i>.</i>
+          </span>
+        </div>
       </div>
     </div>
   );

@@ -2,37 +2,32 @@ import { useEffect, useMemo, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Checkbox from '@mui/material/Checkbox';
-import CircularProgress from '@mui/material/CircularProgress';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import MenuItem from '@mui/material/MenuItem';
-import TextField from '@mui/material/TextField';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
-import {
-  ArrowRight, CheckCircle2, ClipboardList, Clock, Eye, Lock, RotateCcw,
-  Save, Send, Sparkles, Star, XCircle,
-} from 'lucide-react';
+import { ClipboardList, Lock, RotateCcw, Save, Send, X } from 'lucide-react';
 import FeedbackResult from '../../components/common/FeedbackResult.jsx';
-import DimensionRating from '../../components/review/DimensionRating.jsx';
-import { Pill, SectionCard, UserAvatar } from '../../components/common/index.jsx';
+import { Pill, SectionCard } from '../../components/common/index.jsx';
 import { useData } from '../../context/DataContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
-import { CORE_DIMENSIONS, FLAGS, PROJECT_DURATIONS, REVIEWERS, REVIEW_PERIODS } from '../../data/constants.js';
+import { PROJECT_DURATIONS, REVIEWERS, REVIEW_PERIODS } from '../../data/constants.js';
 import { findGoalTemplate } from '../../data/goalTemplates.js';
 import { useReviewWorkflows } from '../../data/reviewWorkflow.js';
-import { avg, f1, findProject, findUser, ratingLabel } from '../../data/selectors.js';
-import { analyzeFeedback } from '../../services/api.js';
-import { form, grid, text } from '../../styles/common.js';
-import { feedback as s, people, profile as ps } from '../../styles/pages.js';
+import { avg, findProject, findUser } from '../../data/selectors.js';
+import { form, text } from '../../styles/common.js';
 import GoalsSummary, { goalsToText, newGoal, rebalanceWeights } from './components/GoalsSummary.jsx';
-import ReviewGoalsEditor from './components/ReviewGoalsEditor.jsx';
+import ManagerDecisionCard from './components/ManagerDecisionCard.jsx';
+import ProgressReviewsList from './components/ProgressReviewsList.jsx';
+import RatingDialog from './components/RatingDialog.jsx';
+import ReviewDetailsFields from './components/ReviewDetailsFields.jsx';
 
 const DRAFT_KEY = 'profeed-review-draft';
 const EMPTY_SCORES = [0, 0, 0, 0];
-const MIN_TEXT = 12;
-const clampScore = (n) => (typeof n === 'number' ? Math.max(1, Math.min(5, Math.round(n))) : null);
 
 const STATUS_META = {
   employee_pending: { label: 'Awaiting employee', tone: 'info', step: 2 },
@@ -41,24 +36,46 @@ const STATUS_META = {
 };
 
 function readDraft() {
-  try { return JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null'); } catch { return null; }
+  try {
+    return JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+  } catch {
+    return null;
+  }
 }
 
-export default function CreateReviewForm({ preset, templateId, injectedQuote, onQuoteConsumed, onStageChange, onSubmitted }) {
+export default function CreateReviewForm({
+  mode = 'create',
+  preset,
+  templateId,
+  injectedQuote,
+  editingWorkflow,
+  onEditConsumed,
+  onQuoteConsumed,
+  onStageChange,
+  onSent,
+  onSubmitted,
+}) {
   const theme = useTheme();
   const { users, projects, addReview, settings } = useData();
   const { user } = useAuth();
   const { notify } = useToast();
-  const { items: workflows, create: createWorkflow, update: updateWorkflow, remove: removeWorkflow } = useReviewWorkflows();
+  const {
+    items: workflows,
+    create: createWorkflow,
+    update: updateWorkflow,
+    remove: removeWorkflow,
+  } = useReviewWorkflows();
   const draft = useMemo(readDraft, []);
 
   const [activeId, setActiveId] = useState(null);
+  const [editingId, setEditingId] = useState(null);
   const activeWorkflow = useMemo(
-    () => (activeId ? workflows.find((w) => w.id === activeId) || null : null),
+    () => (activeId ? workflows.find((workflow) => workflow.id === activeId) || null : null),
     [workflows, activeId],
   );
 
-  const firstId = [preset?.userId, draft?.userId].find((id) => users.some((u) => u.id === id)) || users[0]?.id || '';
+  const firstId =
+    [preset?.userId, draft?.userId].find((id) => users.some((member) => member.id === id)) || users[0]?.id || '';
   const [userId, setUserId] = useState(firstId);
   const [projectId, setProjectId] = useState(preset?.projectId || draft?.projectId || '');
   const [duration, setDuration] = useState(draft?.duration || PROJECT_DURATIONS[0]);
@@ -74,91 +91,150 @@ export default function CreateReviewForm({ preset, templateId, injectedQuote, on
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [resultModal, setResultModal] = useState({ status: 'idle', rating: 0, message: '' });
-  const [ai, setAi] = useState({ status: 'idle', result: null, error: '' });
   const [triedSubmit, setTriedSubmit] = useState(false);
 
   useEffect(() => {
-    onStageChange?.(activeWorkflow ? (STATUS_META[activeWorkflow.status]?.step || 1) : 1);
-  }, [activeWorkflow, onStageChange]);
+    if (mode === 'create') {
+      setActiveId(null);
+      setEditingId(null);
+    }
+  }, [mode]);
 
   useEffect(() => {
-    if (!userId && users.length) { setUserId(users[0].id); setRole(users[0].t); }
+    if (mode === 'progress') {
+      const target = activeWorkflow || workflows[0] || null;
+      onStageChange?.(target ? STATUS_META[target.status]?.step || 1 : 1);
+      return;
+    }
+    onStageChange?.(activeWorkflow ? STATUS_META[activeWorkflow.status]?.step || 1 : 1);
+  }, [mode, activeWorkflow, workflows, onStageChange]);
+
+  useEffect(() => {
+    if (!userId && users.length) {
+      setUserId(users[0].id);
+      setRole(users[0].t);
+    }
   }, [users, userId]);
 
   const totalWeightage = useMemo(
-    () => goals.reduce((sum, g) => sum + (g.weightage === '' ? 0 : Number(g.weightage) || 0), 0),
+    () => goals.reduce((sum, goal) => sum + (goal.weightage === '' ? 0 : Number(goal.weightage) || 0), 0),
     [goals],
   );
   const weightTone = totalWeightage === 100 ? 'success' : totalWeightage > 100 ? 'error' : 'warning';
-  const activeRationale = activeWorkflow ? (activeWorkflow.rationale || goalsToText(activeWorkflow.goals)) : goalsToText(goals);
-  const activeGrowth = activeWorkflow ? activeWorkflow.growth : '';
-  const aiReady = activeRationale.trim().length >= MIN_TEXT;
-  const memberProjects = useMemo(() => projects.filter((p) => p.t.includes(userId)), [projects, userId]);
+  const activeRationale = activeWorkflow
+    ? activeWorkflow.rationale || goalsToText(activeWorkflow.goals)
+    : goalsToText(goals);
+  const memberProjects = useMemo(() => projects.filter((project) => project.t.includes(userId)), [projects, userId]);
 
   useEffect(() => {
     if (preset?.userId) {
       setUserId(preset.userId);
       setRole(findUser(users, preset.userId).t);
-      setProjectId(preset.projectId || projects.find((p) => p.t.includes(preset.userId))?.id || '');
+      setProjectId(preset.projectId || projects.find((project) => project.t.includes(preset.userId))?.id || '');
     }
   }, [preset, users, projects]);
 
   useEffect(() => {
-    if (!projectId || !memberProjects.some((p) => p.id === projectId)) setProjectId(memberProjects[0]?.id || '');
+    if (!projectId || !memberProjects.some((project) => project.id === projectId)) {
+      setProjectId(memberProjects[0]?.id || '');
+    }
   }, [memberProjects, projectId]);
 
   useEffect(() => {
-    if (!templateId) return;
-    const tpl = findGoalTemplate(templateId);
-    if (!tpl) return;
+    if (!editingWorkflow) return;
     setActiveId(null);
-    setGoals(tpl.goals.map((g, i) => ({
-      id: `tpl-${tpl.id}-${i}-${Date.now()}`,
-      description: g.goal,
-      expectation: g.expectation,
-      weightage: g.weightage,
-    })));
+    if (editingWorkflow.userId) setUserId(editingWorkflow.userId);
+    if (editingWorkflow.projectId) setProjectId(editingWorkflow.projectId);
+    if (editingWorkflow.duration) setDuration(editingWorkflow.duration);
+    if (editingWorkflow.period) {
+      const matched = REVIEW_PERIODS.find((periodOption) => periodOption.startsWith(editingWorkflow.period));
+      setPeriod(matched || editingWorkflow.period);
+    }
+    if (editingWorkflow.by) setBy(editingWorkflow.by);
+    if (editingWorkflow.role) setRole(editingWorkflow.role);
+    if (Array.isArray(editingWorkflow.goals) && editingWorkflow.goals.length) {
+      setGoals(editingWorkflow.goals.map((goal) => ({ ...goal })));
+    }
     setError('');
     setTriedSubmit(false);
-    notify(`Loaded "${tpl.role}" template (100% weightage).`, 'info');
+    onEditConsumed?.();
+  }, [editingWorkflow, onEditConsumed]);
+
+  useEffect(() => {
+    if (!templateId) return;
+    const template = findGoalTemplate(templateId);
+    if (!template) return;
+    setActiveId(null);
+    setGoals(
+      template.goals.map((goal, index) => ({
+        id: `tpl-${template.id}-${index}-${Date.now()}`,
+        description: goal.goal,
+        expectation: goal.expectation,
+        weightage: goal.weightage,
+      })),
+    );
+    setError('');
+    setTriedSubmit(false);
+    notify(`Loaded "${template.role}" template (100% weightage).`, 'info');
   }, [templateId, notify]);
 
   useEffect(() => {
     if (!injectedQuote) return;
-    setGoals((cur) => cur.map((g, i) => (
-      i === 0
-        ? { ...g, description: g.description.includes(injectedQuote) ? g.description : `${g.description ? `${g.description}\n` : ''}• “${injectedQuote}”` }
-        : g
-    )));
+    setGoals((currentGoals) =>
+      currentGoals.map((goal, index) =>
+        index === 0
+          ? {
+              ...goal,
+              description: goal.description.includes(injectedQuote)
+                ? goal.description
+                : `${goal.description ? `${goal.description}\n` : ''}• “${injectedQuote}”`,
+            }
+          : goal,
+      ),
+    );
     onQuoteConsumed?.();
   }, [injectedQuote, onQuoteConsumed]);
 
-  const rated = scores.filter(Boolean);
-  const overall = rated.length ? avg(rated) : 0;
-  const suggestions = ai.result ? [ai.result.delivery, ai.result.overallRating, ai.result.collaboration, ai.result.overallRating]
-    .map((x) => (x ? { score: clampScore(x.score), rationale: x.rationale } : null)) : [];
-
-  const changeUser = (id) => { setUserId(id); setRole(findUser(users, id).t); };
-  const setScore = (i, v) => setScores((cur) => cur.map((x, j) => (j === i ? v : x)));
-  const updateGoal = (id, key, value) => setGoals((cur) => cur.map((g) => (g.id === id ? { ...g, [key]: value } : g)));
+  const changeUser = (id) => {
+    setUserId(id);
+    setRole(findUser(users, id).t);
+  };
+  const setScore = (targetIndex, scoreValue) =>
+    setScores((currentScores) =>
+      currentScores.map((currentScore, scoreIndex) => (scoreIndex === targetIndex ? scoreValue : currentScore)),
+    );
+  const updateGoal = (id, key, value) =>
+    setGoals((currentGoals) => currentGoals.map((goal) => (goal.id === id ? { ...goal, [key]: value } : goal)));
   const addGoalRow = () => {
     const remaining = Math.max(0, 100 - totalWeightage);
-    setGoals((cur) => [...cur, newGoal(totalWeightage > 0 && remaining > 0 ? remaining : '')]);
+    setGoals((currentGoals) => [...currentGoals, newGoal(totalWeightage > 0 && remaining > 0 ? remaining : '')]);
   };
   const removeGoalRow = (id) => {
-    setGoals((cur) => (cur.length <= 1 ? cur : rebalanceWeights(cur.filter((g) => g.id !== id))));
+    setGoals((currentGoals) =>
+      currentGoals.length <= 1 ? currentGoals : rebalanceWeights(currentGoals.filter((goal) => goal.id !== id)),
+    );
     setError('');
   };
 
   function resetForm() {
-    setGoals([newGoal('')]); setError(''); setTriedSubmit(false);
-    try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+    setGoals([newGoal('')]);
+    setError('');
+    setTriedSubmit(false);
+    try {
+      sessionStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* ignore */
+    }
     notify('Review form reset.', 'info');
   }
 
   function resetRatingState() {
-    setScores(EMPTY_SCORES); setFlags([]); setDiscussed(false); setDecisionNote('');
-    setError(''); setTriedSubmit(false); setAi({ status: 'idle', result: null, error: '' });
+    setScores(EMPTY_SCORES);
+    setFlags([]);
+    setDiscussed(false);
+    setDecisionNote('');
+    setError('');
+    setTriedSubmit(false);
   }
 
   function saveDraft() {
@@ -175,36 +251,69 @@ export default function CreateReviewForm({ preset, templateId, injectedQuote, on
     setTriedSubmit(true);
     if (!userId) return setError('Add team members first (People & access), then assign them to a project.');
     if (!projectId) return setError('Choose a project this person is assigned to.');
-    if (goals.some((g) => !g.description.trim())) return setError('Enter a goal description for every row.');
-    if (goals.some((g) => !g.expectation.trim())) return setError('Enter an expectation for every goal.');
-    if (goals.some((g) => g.weightage === '' || Number(g.weightage) <= 0 || Number(g.weightage) > 100)) {
+    if (goals.some((goal) => !goal.description.trim())) return setError('Enter a goal description for every row.');
+    if (goals.some((goal) => !goal.expectation.trim())) return setError('Enter an expectation for every goal.');
+    if (goals.some((goal) => goal.weightage === '' || Number(goal.weightage) <= 0 || Number(goal.weightage) > 100)) {
       return setError('Every goal must have a weightage between 1% and 100%.');
     }
-    if (totalWeightage !== 100) return setError(`Overall weightage must equal exactly 100% (currently ${totalWeightage}%).`);
+    if (totalWeightage !== 100)
+      return setError(`Overall weightage must equal exactly 100% (currently ${totalWeightage}%).`);
 
-    const cleanedGoals = goals.map((g) => ({
-      id: g.id, description: g.description.trim(), expectation: g.expectation.trim(), weightage: Number(g.weightage),
+    const cleanedGoals = goals.map((goal) => ({
+      id: goal.id,
+      description: goal.description.trim(),
+      expectation: goal.expectation.trim(),
+      weightage: Number(goal.weightage),
     }));
     const employee = findUser(users, userId);
     const project = findProject(projects, projectId);
-    createWorkflow({
-      userId, employeeName: employee.n, employeeEmail: employee.email || '',
-      projectId, projectName: project.n, client: project.c,
-      duration, period: period.split(' — ')[0], by, role,
+    const payload = {
+      userId,
+      employeeName: employee.n,
+      employeeEmail: employee.email || '',
+      projectId,
+      projectName: project.n,
+      client: project.c,
+      duration,
+      period: period.split(' — ')[0],
+      by,
+      role,
       reviewerName: user?.name || 'Manager',
-      goals: cleanedGoals, rationale: goalsToText(cleanedGoals), growth: '',
-    });
-    try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
-    setGoals([newGoal('')]); setError(''); setTriedSubmit(false);
+      goals: cleanedGoals,
+      rationale: goalsToText(cleanedGoals),
+      growth: '',
+    };
+    if (editingId) {
+      updateWorkflow(editingId, payload);
+      setEditingId(null);
+      setError('');
+      setTriedSubmit(false);
+      notify(`Updated review for ${employee.n}.`);
+      return undefined;
+    }
+    createWorkflow(payload);
+    try {
+      sessionStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* ignore */
+    }
+    setGoals([newGoal('')]);
+    setError('');
+    setTriedSubmit(false);
     notify(`Sent to ${employee.n}. Waiting for employee evaluation on /me.`);
+    onSent?.();
   }
 
-  const openWorkflow = (item) => { setActiveId(item.id); resetRatingState(); };
+  const openWorkflow = (item) => {
+    setActiveId(item.id);
+    resetRatingState();
+  };
 
   function acceptEvaluation() {
     if (!activeWorkflow) return;
     updateWorkflow(activeWorkflow.id, { status: 'accepted', rejectionNote: '' });
-    setDecisionNote(''); setError('');
+    setDecisionNote('');
+    setError('');
     notify('Evaluation accepted. Performance rating is now unlocked.');
   }
 
@@ -212,269 +321,263 @@ export default function CreateReviewForm({ preset, templateId, injectedQuote, on
     if (!activeWorkflow) return;
     const reason = decisionNote.trim() || 'Please add more context and resubmit your evaluation.';
     updateWorkflow(activeWorkflow.id, { status: 'employee_pending', rejectionNote: reason });
-    setDecisionNote(''); setActiveId(null); setError('');
+    setDecisionNote('');
+    setActiveId(null);
+    setError('');
     notify('Evaluation rejected and returned to the employee.', 'warning');
-  }
-
-  async function suggest() {
-    if (!aiReady) return;
-    setAi({ status: 'loading', result: null, error: '' });
-    try {
-      const result = await analyzeFeedback({ strengths: activeRationale.trim(), developmentAreas: (activeGrowth || '').trim() });
-      setAi({ status: 'done', result, error: '' });
-    } catch (err) {
-      setAi({ status: 'error', result: null, error: err.message });
-    }
   }
 
   async function submitFinal(event) {
     event.preventDefault();
     if (!activeWorkflow || activeWorkflow.status !== 'accepted') return undefined;
     setTriedSubmit(true);
-    if (scores.some((v) => !v)) return setError(`Give a rating for all four areas — ${scores.filter((v) => !v).length} still missing.`);
+    if (scores.some((scoreValue) => !scoreValue))
+      return setError(
+        `Give a rating for all four areas — ${scores.filter((scoreValue) => !scoreValue).length} still missing.`,
+      );
     if (settings?.safeguardRequired && activeRationale.includes('“') && !discussed) {
-      return setError('Review settings require confirming the evidence context and discussion before submitting AI-sourced quotes.');
+      return setError(
+        'Review settings require confirming the evidence context and discussion before submitting AI-sourced quotes.',
+      );
     }
-    setSaving(true); setError('');
+    setSaving(true);
+    setError('');
     try {
-      const note = [activeRationale, activeWorkflow.growth && `Growth actions: ${activeWorkflow.growth}`].filter(Boolean).join('\n\n');
+      const note = [activeRationale, activeWorkflow.growth && `Growth actions: ${activeWorkflow.growth}`]
+        .filter(Boolean)
+        .join('\n\n');
       await addReview({
-        review: { p: activeWorkflow.projectId, u: activeWorkflow.userId, by: activeWorkflow.by, s: scores, f: flags, note },
+        review: {
+          p: activeWorkflow.projectId,
+          u: activeWorkflow.userId,
+          by: activeWorkflow.by,
+          s: scores,
+          f: flags,
+          note,
+        },
         meta: {
-          period: activeWorkflow.period, duration: activeWorkflow.duration, role: activeWorkflow.role,
+          period: activeWorkflow.period,
+          duration: activeWorkflow.duration,
+          role: activeWorkflow.role,
           reviewer: user?.name || activeWorkflow.reviewerName,
-          employeeComment: activeWorkflow.employeeComment || '', discussed, goals: activeWorkflow.goals || [],
+          employeeComment: activeWorkflow.employeeComment || '',
+          discussed,
+          goals: activeWorkflow.goals || [],
         },
       });
       const finalScore = Math.round(avg(scores));
       removeWorkflow(activeWorkflow.id);
-      setActiveId(null); resetRatingState();
+      setActiveId(null);
+      resetRatingState();
       setResultModal({
         status: 'success',
         rating: finalScore,
         message: `Final review saved for ${activeWorkflow.employeeName}.`,
       });
-    } catch (err) {
+    } catch (submitError) {
       setResultModal({
         status: 'error',
         rating: Math.round(avg(scores.filter(Boolean))) || 0,
-        message: err.message || 'Your ratings and comments are still here.',
+        message: submitError.message || 'Your ratings and comments are still here.',
       });
     } finally {
       setSaving(false);
     }
   }
 
-  const renderGoals = (wf) => (
-    Array.isArray(wf.goals) && wf.goals.length ? (
+  const renderGoals = (workflow) =>
+    Array.isArray(workflow.goals) && workflow.goals.length ? (
       <GoalsSummary
-        goals={wf.goals}
-        goalEvaluations={wf.goalEvaluations}
-        selfScore={wf.selfScore}
-        manualOverallRating={wf.manualOverallRating}
-        overallChallenges={wf.overallChallenges}
-        overallImprovements={wf.overallImprovements}
+        goals={workflow.goals}
+        goalEvaluations={workflow.goalEvaluations}
+        selfScore={workflow.selfScore}
+        manualOverallRating={workflow.manualOverallRating}
+        overallChallenges={workflow.overallChallenges}
+        overallImprovements={workflow.overallImprovements}
       />
     ) : (
       <Box>
-        <Typography variant="caption" color="text.secondary" fontWeight={600}>Manager notes sent</Typography>
-        <Typography variant="body2" sx={text.quote}>{wf.rationale}</Typography>
+        <Typography variant="caption" color="text.secondary">
+          Manager notes sent
+        </Typography>
+        <Typography variant="body2" sx={text.quote}>
+          {workflow.rationale}
+        </Typography>
       </Box>
-    )
+    );
+
+  const closeEditDialog = () => {
+    setEditingId(null);
+    setError('');
+    setTriedSubmit(false);
+  };
+
+  const reviewFieldsBody = (
+    <ReviewDetailsFields
+      users={users}
+      memberProjects={memberProjects}
+      userId={userId}
+      projectId={projectId}
+      duration={duration}
+      period={period}
+      by={by}
+      role={role}
+      goals={goals}
+      totalWeightage={totalWeightage}
+      weightTone={weightTone}
+      triedSubmit={triedSubmit}
+      error={error}
+      onUserChange={changeUser}
+      onProjectChange={setProjectId}
+      onDurationChange={setDuration}
+      onPeriodChange={setPeriod}
+      onReviewerChange={setBy}
+      onRoleChange={setRole}
+      onAddGoal={addGoalRow}
+      onUpdateGoal={updateGoal}
+      onRemoveGoal={removeGoalRow}
+    />
   );
 
   return (
     <Box sx={form.section}>
-      {workflows.length > 0 && (
-        <SectionCard title="In-progress reviews" subtitle="Track evaluations sent to employees, accept or reject responses, and complete final ratings."
-          icon={Clock} action={<Pill tone="primary">{workflows.length} active</Pill>}>
-          <Box sx={ps.stream}>
-            {workflows.map((item) => {
-              const meta = STATUS_META[item.status] || STATUS_META.employee_pending;
-              const isSelected = activeId === item.id;
-              return (
-                <Box key={item.id} onClick={() => openWorkflow(item)}
-                  sx={[ps.item, { cursor: 'pointer', transition: 'border-color 160ms ease' }, isSelected && { borderColor: 'primary.main' }, { '&:hover': { borderColor: 'primary.light' } }]}>
-                  <Box sx={ps.itemHead}>
-                    <Box sx={people.memberCell}>
-                      <UserAvatar name={item.employeeName} size={34} />
-                      <Box minWidth={0}>
-                        <Typography variant="subtitle2" sx={text.ellipsis}>{item.employeeName}</Typography>
-                        <Typography variant="caption" color="text.secondary" sx={text.ellipsis}>{item.projectName} · {item.client} · {item.period}</Typography>
-                      </Box>
-                    </Box>
-                    <Box display="flex" alignItems="center" gap={1} flexWrap="wrap" onClick={(e) => e.stopPropagation()}>
-                      <Pill tone={meta.tone} dot>{meta.label}</Pill>
-                      {item.status === 'manager_review' && <Button size="small" variant="contained" onClick={() => openWorkflow(item)}>Accept / Reject</Button>}
-                      {item.status === 'accepted' && <Button size="small" variant="contained" color="success" startIcon={<Star size={14} />} onClick={() => openWorkflow(item)}>Rate now</Button>}
-                      {item.status === 'employee_pending' && (
-                        <>
-                          <Button size="small" variant="outlined" startIcon={<Eye size={14} />} onClick={() => openWorkflow(item)}>View</Button>
-                          <Button size="small" variant="text" color="inherit" onClick={() => removeWorkflow(item.id)}>Cancel</Button>
-                        </>
-                      )}
-                    </Box>
-                  </Box>
-                </Box>
-              );
-            })}
-          </Box>
-        </SectionCard>
-      )}
-
-      {activeWorkflow?.status === 'employee_pending' && (
-        <SectionCard title={`Feedback sent · ${activeWorkflow.employeeName}`}
-          subtitle={`${activeWorkflow.projectName} · ${activeWorkflow.client} · ${activeWorkflow.period} · Waiting for employee evaluation on /me.`}
-          icon={Eye} action={<Pill tone="info" dot>Step 2 · Awaiting employee</Pill>}>
-          <Box sx={form.section}>
-            {renderGoals(activeWorkflow)}
-            {activeWorkflow.rejectionNote && <Alert severity="warning"><strong>Previously returned to employee:</strong> {activeWorkflow.rejectionNote}</Alert>}
-            <Alert severity="info">The employee will see these goals under <strong>My performance (/me)</strong> and submit their self-evaluation. Once submitted, <strong>Accept / Reject</strong> will appear here.</Alert>
-            <Box sx={form.actions}>
-              <Button variant="text" color="inherit" onClick={() => setActiveId(null)}>Close</Button>
-              <Button variant="outlined" color="error" onClick={() => { removeWorkflow(activeWorkflow.id); setActiveId(null); notify('Pending review cancelled.', 'info'); }}>Cancel review</Button>
-            </Box>
-          </Box>
-        </SectionCard>
+      {mode === 'progress' && (
+        <ProgressReviewsList
+          workflows={workflows}
+          activeId={activeId}
+          onOpen={openWorkflow}
+          onEdit={(item) => {
+            setActiveId(null);
+            setEditingId(item.id);
+            if (item.userId) setUserId(item.userId);
+            if (item.projectId) setProjectId(item.projectId);
+            if (item.duration) setDuration(item.duration);
+            if (item.period) {
+              const matched = REVIEW_PERIODS.find((periodOption) => periodOption.startsWith(item.period));
+              setPeriod(matched || item.period);
+            }
+            if (item.by) setBy(item.by);
+            if (item.role) setRole(item.role);
+            if (Array.isArray(item.goals) && item.goals.length) {
+              setGoals(item.goals.map((goal) => ({ ...goal })));
+            }
+            setError('');
+            setTriedSubmit(false);
+          }}
+          onStartAppraisal={(item) => {
+            updateWorkflow(item.id, { status: 'accepted', rejectionNote: '' });
+            setActiveId(item.id);
+            resetRatingState();
+          }}
+          onSendBack={(item) => {
+            updateWorkflow(item.id, {
+              status: 'employee_pending',
+              rejectionNote: 'Please add more context and resubmit your evaluation.',
+            });
+            if (activeId === item.id) setActiveId(null);
+            notify(`Evaluation sent back to ${item.employeeName}.`, 'warning');
+          }}
+        />
       )}
 
       {activeWorkflow?.status === 'manager_review' && (
-        <SectionCard title="Manager decision · Employee evaluation received"
-          subtitle={`Review ${activeWorkflow.employeeName}'s evaluation for ${activeWorkflow.projectName}. Accept to unlock performance rating, or reject to return it.`}
-          icon={CheckCircle2} action={<Pill tone="warning" dot>Step 3 · Decision</Pill>}>
-          <Box sx={form.section}>
-            {renderGoals(activeWorkflow)}
-            {(!Array.isArray(activeWorkflow.goalEvaluations) || !activeWorkflow.goalEvaluations.length || activeWorkflow.employeeSummaryNote) && (
-              <Box>
-                <Typography variant="caption" color="text.secondary" fontWeight={600}>
-                  {activeWorkflow.employeeSummaryNote ? 'Employee overall comment' : 'Employee evaluation submitted'}
-                </Typography>
-                <Typography variant="body2" sx={[text.quote, { borderLeftColor: 'success.main' }]}>{activeWorkflow.employeeSummaryNote || activeWorkflow.employeeComment}</Typography>
-              </Box>
-            )}
-            <TextField label="Rejection reason (used if rejecting)" multiline minRows={2} value={decisionNote}
-              onChange={(e) => setDecisionNote(e.target.value.slice(0, 500))} fullWidth placeholder="e.g. Please clarify your contribution to the deployment milestone." />
-            {error && <Alert severity="error">{error}</Alert>}
-            <Box sx={form.actions}>
-              <Button variant="text" color="inherit" onClick={() => setActiveId(null)}>Close</Button>
-              <Box sx={form.actionGroup}>
-                <Button variant="outlined" color="error" startIcon={<XCircle size={16} />} onClick={rejectEvaluation}>Reject & return to employee</Button>
-                <Button variant="contained" color="success" startIcon={<CheckCircle2 size={16} />} onClick={acceptEvaluation}>Accept & unlock rating</Button>
-              </Box>
-            </Box>
-          </Box>
-        </SectionCard>
+        <ManagerDecisionCard
+          workflow={activeWorkflow}
+          decisionNote={decisionNote}
+          error={error}
+          renderGoals={renderGoals}
+          onDecisionNoteChange={setDecisionNote}
+          onClose={() => setActiveId(null)}
+          onReject={rejectEvaluation}
+          onAccept={acceptEvaluation}
+        />
       )}
 
-      {activeWorkflow?.status === 'accepted' && (
-        <Box component="form" onSubmit={submitFinal} noValidate>
-          <SectionCard title={`Performance rating · ${activeWorkflow.employeeName}`}
-            subtitle={`${activeWorkflow.projectName} · Evaluation accepted. Rate each area on a 1–5 scale and finalize.`}
-            icon={Star} action={<Pill tone="success" dot>Step 4 · Unlocked</Pill>}>
+      <RatingDialog
+        workflow={activeWorkflow?.status === 'accepted' ? activeWorkflow : null}
+        scores={scores}
+        error={error}
+        saving={saving}
+        renderGoals={renderGoals}
+        onScoreChange={setScore}
+        onClose={() => setActiveId(null)}
+        onSubmit={submitFinal}
+      />
+
+      {mode === 'create' && !activeWorkflow && (
+        <Box component="form" onSubmit={sendToEmployee} noValidate sx={form.section}>
+          <SectionCard
+            title="Review details"
+            subtitle="Set goal description, expectation and weightage totaling 100%, then send to the employee."
+            icon={ClipboardList}
+            action={
+              <Pill tone="neutral" dot>
+                Step 1 · Manager form
+              </Pill>
+            }
+          >
             <Box sx={form.section}>
-              {renderGoals(activeWorkflow)}
-              <Box sx={s.aiBox}>
-                <Box sx={s.aiHead}>
-                  <Box>
-                    <Typography variant="subtitle2" display="flex" alignItems="center" gap={0.75}><Sparkles size={15} /> AI rating suggestions (optional)</Typography>
-                    <Typography variant="caption" color="text.secondary">The AI reads the goals above and suggests a rating for each area. You decide — or just rate below yourself.</Typography>
-                  </Box>
-                  <Button size="small" variant="outlined" onClick={suggest} disabled={!aiReady || ai.status === 'loading'}
-                    startIcon={ai.status === 'loading' ? <CircularProgress size={14} /> : <Sparkles size={14} />}>
-                    {ai.status === 'loading' ? 'Analyzing…' : 'Suggest ratings'}
+              {reviewFieldsBody}
+              <Box sx={form.actions}>
+                <Button variant="text" color="inherit" startIcon={<RotateCcw size={16} />} onClick={resetForm}>
+                  Reset
+                </Button>
+                <Box sx={form.actionGroup}>
+                  <Button variant="outlined" startIcon={<Save size={16} />} onClick={saveDraft}>
+                    Save draft
+                  </Button>
+                  <Button type="submit" variant="contained" endIcon={<Send size={16} />}>
+                    Send to employee
                   </Button>
                 </Box>
-                {ai.status === 'done' && <Alert severity="info">{ai.result.summary || 'Suggestions ready — click an “AI” chip on an area to apply it.'}</Alert>}
-                {ai.status === 'error' && <Alert severity="warning">Couldn’t get suggestions: {ai.error} You can still rate each area yourself.</Alert>}
-              </Box>
-              <Box display="flex" flexDirection="column" gap={1.25}>
-                {CORE_DIMENSIONS.map((dim, i) => <DimensionRating key={dim.id} dimension={dim} value={scores[i]} onChange={(v) => setScore(i, v)} suggestion={suggestions[i]} />)}
-              </Box>
-              <Box sx={s.overall(overall > 0)}>
-                <Box sx={s.overallBadge}>{overall ? f1(overall) : '—'}</Box>
-                <Box>
-                  <Typography variant="subtitle2">{overall ? `Overall ${f1(overall)} / 5 · ${ratingLabel(overall)}` : 'Overall rating pending'}</Typography>
-                  <Typography variant="caption" color="text.secondary">Average of the four areas — a discussion aid, not an automatic decision.</Typography>
-                </Box>
-              </Box>
-              <Box>
-                <Typography variant="subtitle2" sx={text.label}>Delivery flags</Typography>
-                <Box sx={s.flagGrid}>
-                  {FLAGS.map((flag) => (
-                    <FormControlLabel key={flag} label={<Typography variant="body2">{flag}</Typography>}
-                      control={<Checkbox size="small" checked={flags.includes(flag)} onChange={(e) => setFlags((cur) => (e.target.checked ? [...cur, flag] : cur.filter((x) => x !== flag)))} />} />
-                  ))}
-                </Box>
-              </Box>
-              <Box sx={form.checkRow}>
-                <Checkbox size="small" checked={discussed} onChange={(e) => setDiscussed(e.target.checked)} inputProps={{ 'aria-label': 'Feedback discussed' }} />
-                <Typography variant="body2" color="text.secondary">Feedback has been discussed with the employee and their perspective considered.</Typography>
-              </Box>
-              {error && <Alert severity="error">{error}</Alert>}
-              <Box sx={form.actions}>
-                <Button variant="text" color="inherit" onClick={() => setActiveId(null)} disabled={saving}>Close</Button>
-                <Button type="submit" variant="contained" disabled={saving} endIcon={saving ? <CircularProgress size={16} color="inherit" /> : <ArrowRight size={16} />}>
-                  {saving ? 'Submitting…' : 'Submit final review'}
-                </Button>
               </Box>
             </Box>
+          </SectionCard>
+          <SectionCard
+            title="Performance rating"
+            subtitle="Locked until the employee submits their evaluation on their login and you accept it."
+            icon={Lock}
+            action={<Pill tone="neutral">Locked</Pill>}
+          >
+            <Alert severity="info">
+              After you click <strong>Send to employee</strong>, the employee logs in and submits their evaluation under{' '}
+              <strong>My performance</strong>. Once you accept their evaluation in <strong>In-progress reviews</strong>,
+              the 1–5 performance ratings will unlock here.
+            </Alert>
           </SectionCard>
         </Box>
       )}
 
-      {!activeWorkflow && (
-        <Box component="form" onSubmit={sendToEmployee} noValidate sx={form.section}>
-          <SectionCard title="Review details" subtitle="Set goal description, expectation and weightage totaling 100%, then send to the employee."
-            icon={ClipboardList} action={<Pill tone="neutral" dot>Step 1 · Manager form</Pill>}>
-            <Box sx={form.section}>
-              <Box sx={grid.form2}>
-                <TextField select label="Employee" value={userId} onChange={(e) => changeUser(Number(e.target.value))} fullWidth>
-                  {users.map((u) => <MenuItem key={u.id} value={u.id}>{u.n} — {u.t}</MenuItem>)}
-                </TextField>
-                <TextField select label="Project" value={projectId} onChange={(e) => setProjectId(Number(e.target.value))} fullWidth
-                  helperText={memberProjects.length ? `${memberProjects.length} assigned project(s)` : 'Not assigned to any project'}>
-                  {memberProjects.map((p) => <MenuItem key={p.id} value={p.id}>{p.n} · {p.c}</MenuItem>)}
-                </TextField>
-                <TextField select label="Project duration" value={duration} onChange={(e) => setDuration(e.target.value)} fullWidth>
-                  {PROJECT_DURATIONS.map((d) => <MenuItem key={d} value={d}>{d}</MenuItem>)}
-                </TextField>
-                <TextField select label="Review period" value={period} onChange={(e) => setPeriod(e.target.value)} fullWidth>
-                  {REVIEW_PERIODS.map((p) => <MenuItem key={p} value={p}>{p}</MenuItem>)}
-                </TextField>
-                <TextField select label="Reviewer" value={by} onChange={(e) => setBy(e.target.value)} fullWidth>
-                  {REVIEWERS.map((r) => <MenuItem key={r} value={r}>{r}</MenuItem>)}
-                </TextField>
-                <TextField label="Role on project" value={role} onChange={(e) => setRole(e.target.value.slice(0, 80))} fullWidth />
-              </Box>
-              <Typography variant="caption" color="text.secondary">
-                {duration === PROJECT_DURATIONS[0] ? 'Long-running project: quarterly reviews plus a final review at completion.' : 'Short engagement: a single closure review is usually enough.'}
-              </Typography>
-              <ReviewGoalsEditor
-                goals={goals} totalWeightage={totalWeightage} weightTone={weightTone}
-                triedSubmit={triedSubmit} onAddGoal={addGoalRow} onUpdateGoal={updateGoal} onRemoveGoal={removeGoalRow}
-              />
-              {error && <Alert severity="error">{error}</Alert>}
-              <Box sx={form.actions}>
-                <Button variant="text" color="inherit" startIcon={<RotateCcw size={16} />} onClick={resetForm}>Reset</Button>
-                <Box sx={form.actionGroup}>
-                  <Button variant="outlined" startIcon={<Save size={16} />} onClick={saveDraft}>Save draft</Button>
-                  <Button type="submit" variant="contained" endIcon={<Send size={16} />}>Send to employee</Button>
-                </Box>
-              </Box>
+      <Dialog open={Boolean(editingId)} onClose={closeEditDialog} maxWidth="md" fullWidth>
+        <Box component="form" onSubmit={sendToEmployee} noValidate>
+          <DialogTitle>
+            <Box display="flex" alignItems="center" justifyContent="space-between" gap={1}>
+              <Typography variant="h4">Edit review details</Typography>
+              <IconButton size="small" onClick={closeEditDialog} aria-label="Close edit dialog">
+                <X size={18} />
+              </IconButton>
             </Box>
-          </SectionCard>
-          <SectionCard title="Performance rating" subtitle="Locked until the employee submits their evaluation on their login and you accept it." icon={Lock} action={<Pill tone="neutral">Locked</Pill>}>
-            <Alert severity="info">After you click <strong>Send to employee</strong>, the employee logs in and submits their evaluation under <strong>My performance</strong>. Once you accept their evaluation in <strong>In-progress reviews</strong>, the 1–5 performance ratings will unlock here.</Alert>
-          </SectionCard>
+          </DialogTitle>
+          <DialogContent dividers>{reviewFieldsBody}</DialogContent>
+          <DialogActions>
+            <Button variant="text" color="inherit" onClick={closeEditDialog}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="contained" endIcon={<Send size={16} />}>
+              Save changes
+            </Button>
+          </DialogActions>
         </Box>
-      )}
+      </Dialog>
 
       <FeedbackResult
         status={resultModal.status}
         rating={resultModal.rating}
         message={resultModal.message || undefined}
         theme={theme.palette.mode === 'dark' ? 'dark' : 'light'}
-        onRetry={resultModal.status === 'error' ? () => setResultModal({ status: 'idle', rating: 0, message: '' }) : undefined}
+        onRetry={
+          resultModal.status === 'error' ? () => setResultModal({ status: 'idle', rating: 0, message: '' }) : undefined
+        }
         onClose={() => {
           const wasOk = resultModal.status === 'success';
           setResultModal({ status: 'idle', rating: 0, message: '' });

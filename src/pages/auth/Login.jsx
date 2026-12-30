@@ -9,13 +9,11 @@ import InputAdornment from '@mui/material/InputAdornment';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import {
-  ArrowRight, Eye, EyeOff, Lock, Mail, Moon, ShieldCheck, Sparkles, Sun, Target, Users,
-} from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Lock, Mail, Moon, ShieldCheck, Sparkles, Sun, Target, Users } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useThemeMode } from '../../context/ThemeModeContext.jsx';
 import { homePathFor } from '../../config/navigation.js';
-import { login as s } from '../../styles/login.js';
+import { login as loginStyles } from '../../styles/login.js';
 
 const HIGHLIGHTS = [
   { icon: Target, label: '100% Goals' },
@@ -54,24 +52,26 @@ export default function Login() {
   }
 
   return (
-    <Box component="main" sx={s.root}>
-      <Box sx={s.orb('a')} />
-      <Box sx={s.orb('b')} />
+    <Box component="main" sx={loginStyles.root}>
+      <Box sx={loginStyles.orb('a')} />
+      <Box sx={loginStyles.orb('b')} />
 
       <Tooltip title={mode === 'dark' ? 'Light mode' : 'Dark mode'}>
-        <IconButton sx={s.themeToggle} onClick={toggleMode} aria-label="Toggle color theme">
+        <IconButton sx={loginStyles.themeToggle} onClick={toggleMode} aria-label="Toggle color theme">
           {mode === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
         </IconButton>
       </Tooltip>
 
-      <Box sx={s.container}>
-        <Box component="form" noValidate onSubmit={submit} sx={s.card}>
-          <Box sx={s.brandWrap}>
-            <Box sx={s.brandMark}><Sparkles size={26} /></Box>
-            <Typography variant="h2" fontWeight={800} sx={s.cardTitle}>
+      <Box sx={loginStyles.container}>
+        <Box component="form" noValidate onSubmit={submit} sx={loginStyles.card}>
+          <Box sx={loginStyles.brandWrap}>
+            <Box sx={loginStyles.brandMark}>
+              <Sparkles size={26} />
+            </Box>
+            <Typography variant="h2" sx={loginStyles.cardTitle}>
               Sign in to ProFeed
             </Typography>
-            <Typography variant="body2" sx={s.cardSub}>
+            <Typography variant="body2" sx={loginStyles.cardSub}>
               Performance & project feedback workspace
             </Typography>
           </Box>
@@ -86,7 +86,7 @@ export default function Login() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@company.com"
-              sx={s.field}
+              sx={loginStyles.field}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
@@ -104,7 +104,7 @@ export default function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
-              sx={s.field}
+              sx={loginStyles.field}
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
@@ -127,7 +127,7 @@ export default function Login() {
           </Box>
 
           {error && (
-            <Alert severity="error" sx={{ mt: 2, borderRadius: '12px' }}>
+            <Alert severity="error" sx={loginStyles.alert}>
               {error}
             </Alert>
           )}
@@ -138,17 +138,19 @@ export default function Login() {
             size="large"
             variant="contained"
             disabled={busy}
-            sx={s.submit}
+            sx={loginStyles.submit}
             endIcon={busy ? <CircularProgress size={18} color="inherit" /> : <ArrowRight size={18} />}
           >
             {busy ? 'Signing in…' : 'Sign in'}
           </Button>
 
-          <Box sx={s.featuresRow}>
+          <Box sx={loginStyles.featuresRow}>
             {HIGHLIGHTS.map(({ icon: Icon, label }) => (
-              <Box key={label} sx={s.featureItem}>
-                <Box sx={s.featureIcon}><Icon size={15} /></Box>
-                <Typography variant="caption" fontWeight={600} color="text.secondary">
+              <Box key={label} sx={loginStyles.featureItem}>
+                <Box sx={loginStyles.featureIcon}>
+                  <Icon size={15} />
+                </Box>
+                <Typography variant="caption" color="text.secondary">
                   {label}
                 </Typography>
               </Box>
@@ -156,7 +158,7 @@ export default function Login() {
           </Box>
         </Box>
 
-        <Typography variant="caption" sx={s.footerNote}>
+        <Typography variant="caption" sx={loginStyles.footerNote}>
           © 2026 ProFeed · Need an account or password reset? Contact your manager or HR admin.
         </Typography>
       </Box>

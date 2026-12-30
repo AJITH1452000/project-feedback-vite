@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import Box from '@mui/material/Box';
+import Rating from '@mui/material/Rating';
+import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { Pill } from '../../../components/common/index.jsx';
-import { ratingLabel } from '../../../data/selectors.js';
+import { feedbackExtras as feedbackExtraStyles } from '../../../styles/feedbackExtras.js';
 
 export const ACHIEVEMENT_LABELS = {
   1: 'Not Achieved',
@@ -22,170 +25,197 @@ export function rebalanceWeights(list) {
   if (!list.length) return list;
   if (list.length === 1) return [{ ...list[0], weightage: 100 }];
 
-  const weights = list.map((g) => Math.max(0, Number(g.weightage) || 0));
-  const sum = weights.reduce((a, b) => a + b, 0);
+  const weights = list.map((goal) => Math.max(0, Number(goal.weightage) || 0));
+  const sum = weights.reduce((acc, weight) => acc + weight, 0);
 
   if (sum <= 0) {
     const base = Math.floor(100 / list.length);
-    const rem = 100 - base * list.length;
-    return list.map((g, i) => ({ ...g, weightage: base + (i < rem ? 1 : 0) }));
+    const remainder = 100 - base * list.length;
+    return list.map((goal, index) => ({ ...goal, weightage: base + (index < remainder ? 1 : 0) }));
   }
 
-  const exact = weights.map((w) => (w / sum) * 100);
-  const floored = exact.map((v) => Math.floor(v));
-  const remainder = 100 - floored.reduce((a, b) => a + b, 0);
+  const exact = weights.map((weight) => (weight / sum) * 100);
+  const floored = exact.map((value) => Math.floor(value));
+  const remainder = 100 - floored.reduce((acc, value) => acc + value, 0);
 
   const order = exact
-    .map((v, i) => ({ i, frac: v - floored[i] }))
-    .sort((a, b) => b.frac - a.frac);
+    .map((value, index) => ({ index, frac: value - floored[index] }))
+    .sort((left, right) => right.frac - left.frac);
 
-  for (let k = 0; k < remainder; k += 1) {
-    floored[order[k % order.length].i] += 1;
+  for (let step = 0; step < remainder; step += 1) {
+    floored[order[step % order.length].index] += 1;
   }
 
-  return list.map((g, i) => ({ ...g, weightage: floored[i] }));
+  return list.map((goal, index) => ({ ...goal, weightage: floored[index] }));
 }
 
 export function goalsToText(goals = []) {
   return goals
-    .filter((g) => g.description?.trim() || g.expectation?.trim())
-    .map((g, i) => `${i + 1}. ${g.description.trim()} (${g.weightage}%) — Expectation: ${g.expectation.trim()}`)
+    .filter((goal) => goal.description?.trim() || goal.expectation?.trim())
+    .map(
+      (goal, index) =>
+        `${index + 1}. ${goal.description.trim()} (${goal.weightage}%) — Expectation: ${goal.expectation.trim()}`,
+    )
     .join('\n');
 }
 
 export default function GoalsSummary({
   goals,
   goalEvaluations = [],
-  selfScore = null,
   manualOverallRating = 0,
   overallChallenges = '',
   overallImprovements = '',
 }) {
+  const [overallNote, setOverallNote] = useState('');
+  const [appraisalComments, setAppraisalComments] = useState({});
+  const [appraisalRatings, setAppraisalRatings] = useState({});
   if (!Array.isArray(goals) || !goals.length) return null;
-  const total = goals.reduce((sum, g) => sum + (Number(g.weightage) || 0), 0);
-  const perfPct = selfScore > 0 ? Math.round((selfScore / 5) * 100) : 0;
+
+  const calculatedBreakdown = goals.map((goal, index) => {
+    const evaluation = goalEvaluations.find((entry) => entry.id === goal.id) || goalEvaluations[index];
+    const weight = Number(goal.weightage) || 0;
+    const empRating = Number(evaluation?.rating) || 0;
+    const points = (empRating * weight) / 100;
+    return { id: goal.id || String(index), title: goal.description, weight, empRating, points };
+  });
+  const totalWeightedRating = calculatedBreakdown.reduce((sum, item) => sum + item.points, 0);
+  const hasAnyEmpRating = calculatedBreakdown.some((item) => item.empRating > 0);
 
   return (
-    <Box display="flex" flexDirection="column" gap={1.5}>
-      <Box display="flex" alignItems="center" justifyContent="space-between" gap={1} flexWrap="wrap">
-        <Typography variant="subtitle2" fontWeight={700}>Goal-by-goal evaluation ({goals.length})</Typography>
-        <Box display="flex" alignItems="center" gap={0.75} flexWrap="wrap">
-          {selfScore > 0 && (
-            <Pill tone="success" dot>Weighted Self-Rating: {Number(selfScore).toFixed(2)} / 5 ({perfPct}%)</Pill>
-          )}
-          {manualOverallRating > 0 && (
-            <Pill tone="info">Manual Rating: {manualOverallRating} / 5</Pill>
-          )}
-          <Pill tone={total === 100 ? 'success' : 'warning'}>Total {total}%</Pill>
-        </Box>
+    <Box sx={feedbackExtraStyles.summaryStack}>
+      <Box sx={feedbackExtraStyles.summaryHead}>
+        <Typography variant="subtitle2">Goal-by-goal evaluation ({goals.length})</Typography>
       </Box>
 
-      {goals.map((g, i) => {
-        const ev = goalEvaluations.find((e) => e.id === g.id) || goalEvaluations[i];
-        const rating = Number(ev?.rating) || 0;
-        const pts = ((rating * (Number(g.weightage) || 0)) / 100).toFixed(2);
-        const achievementText = ev?.achievements || ev?.comment || '';
+      {goals.map((goal, index) => {
+        const evaluation = goalEvaluations.find((entry) => entry.id === goal.id) || goalEvaluations[index];
+        const rating = Number(evaluation?.rating) || 0;
+        const achievementText = evaluation?.achievements || evaluation?.comment || '';
+        const goalKey = goal.id || String(index);
         return (
-          <Box
-            key={g.id || i}
-            sx={(theme) => ({
-              p: { xs: 1.5, sm: 2 },
-              borderRadius: '12px',
-              bgcolor: theme.palette.surface.subtle,
-              border: `1px solid ${theme.palette.surface.border}`,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 1.25,
-            })}
-          >
-            <Box display="flex" alignItems="flex-start" justifyContent="space-between" gap={1.5} flexWrap="wrap">
-              <Box display="flex" alignItems="flex-start" gap={1.25} flex={1} minWidth={200}>
-                <Box
-                  sx={{
-                    width: 24, height: 24, mt: 0.1, borderRadius: '50%',
-                    bgcolor: 'primary.soft', color: 'primary.main', display: 'grid', placeItems: 'center',
-                    fontSize: '0.75rem', fontWeight: 700, flexShrink: 0,
-                  }}
-                >
-                  {i + 1}
+          <Box key={goal.id || index} sx={feedbackExtraStyles.summaryCard}>
+            <Box sx={feedbackExtraStyles.summaryCardTop}>
+              <Box sx={feedbackExtraStyles.summaryGoalMain}>
+                <Box sx={feedbackExtraStyles.goalBadge}>
+                  <Typography variant="caption">{index + 1}</Typography>
                 </Box>
                 <Box minWidth={0}>
-                  <Typography variant="subtitle2" fontWeight={700}>{g.description}</Typography>
+                  <Typography variant="subtitle2">{goal.description}</Typography>
                   <Typography variant="caption" color="text.secondary" display="block" mt={0.25}>
-                    <b>Expectation:</b> {g.expectation}
+                    <b>Expectation:</b> {goal.expectation}
                   </Typography>
                 </Box>
               </Box>
-              <Box display="flex" alignItems="center" gap={0.75} flexShrink={0}>
-                <Pill tone="primary">{g.weightage}%</Pill>
-                {rating > 0 && (
-                  <Pill tone={rating >= 4 ? 'success' : rating === 3 ? 'info' : 'warning'}>
-                    {rating} / 5 · {ACHIEVEMENT_LABELS[rating] || ratingLabel(rating)}
+            </Box>
+
+            {evaluation && (achievementText || evaluation.evidence || rating > 0) && (
+              <Box sx={feedbackExtraStyles.achievementBox}>
+                <Box sx={feedbackExtraStyles.achievementHead}>
+                  <Typography variant="overline" sx={feedbackExtraStyles.achievementLabel}>
+                    Employee Comments
+                  </Typography>
+                  {rating > 0 && (
+                    <Pill tone={rating >= 4 ? 'success' : rating === 3 ? 'info' : 'warning'}>{rating} / 5</Pill>
+                  )}
+                </Box>
+                {achievementText && (
+                  <Typography variant="body2" color="text.primary">
+                    {achievementText}
+                  </Typography>
+                )}
+                {evaluation.evidence && (
+                  <Typography variant="caption" color="text.secondary">
+                    <b>Supporting evidence:</b> {evaluation.evidence}
+                  </Typography>
+                )}
+              </Box>
+            )}
+            <Box sx={feedbackExtraStyles.achievementHead}>
+              <Typography variant="caption" color="text.secondary">
+                Appraiser rating
+              </Typography>
+              <Box sx={feedbackExtraStyles.pillGroup}>
+                <Rating
+                  size="small"
+                  precision={0.1}
+                  value={appraisalRatings[goalKey] || 0}
+                  onChange={(_event, newValue) =>
+                    setAppraisalRatings((current) => ({ ...current, [goalKey]: newValue || 0 }))
+                  }
+                />
+                {appraisalRatings[goalKey] > 0 && (
+                  <Pill
+                    tone={
+                      appraisalRatings[goalKey] >= 4 ? 'success' : appraisalRatings[goalKey] >= 3 ? 'info' : 'warning'
+                    }
+                  >
+                    {Number(appraisalRatings[goalKey]).toFixed(1)} / 5
                   </Pill>
                 )}
               </Box>
             </Box>
-
-            {ev && (achievementText || ev.evidence || rating > 0) && (
-              <Box
-                sx={(theme) => ({
-                  p: 1.5, borderRadius: '10px', bgcolor: theme.palette.background.paper,
-                  border: `1px solid ${theme.palette.surface.border}`, borderLeft: '3px solid #6754EB',
-                  display: 'flex', flexDirection: 'column', gap: 0.75,
-                })}
-              >
-                <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={0.75}>
-                  <Typography variant="caption" fontWeight={700} sx={{ color: '#6754EB' }}>
-                    EMPLOYEE ACHIEVEMENT
-                  </Typography>
-                  {rating > 0 && (
-                    <Typography variant="caption" fontWeight={600} color="text.secondary">
-                      Weighted contribution: <b>{pts} pts</b>
-                    </Typography>
-                  )}
-                </Box>
-                {achievementText && (
-                  <Typography variant="body2" color="text.primary" sx={{ lineHeight: 1.55 }}>{achievementText}</Typography>
-                )}
-                {ev.evidence && (
-                  <Typography variant="caption" color="text.secondary">
-                    <b>Supporting evidence:</b> {ev.evidence}
-                  </Typography>
-                )}
-              </Box>
-            )}
+            <TextField
+              size="small"
+              label="Appraiser comments"
+              fullWidth
+              multiline
+              minRows={2}
+              value={appraisalComments[goalKey] || ''}
+              onChange={(event) =>
+                setAppraisalComments((current) => ({ ...current, [goalKey]: event.target.value.slice(0, 1000) }))
+              }
+              placeholder="Enter appraiser comments for this goal…"
+              sx={feedbackExtraStyles.inputPaper}
+            />
           </Box>
         );
       })}
 
-      {(overallChallenges || overallImprovements || manualOverallRating > 0) && (
-        <Box
-          sx={(theme) => ({
-            p: 2, borderRadius: '12px', bgcolor: theme.palette.surface.subtle,
-            border: `1px solid ${theme.palette.surface.border}`, display: 'flex', flexDirection: 'column', gap: 1.5,
-          })}
-        >
-          <Typography variant="subtitle2" fontWeight={700}>Overall Self-Assessment</Typography>
-          <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', md: overallChallenges && overallImprovements ? '1fr 1fr' : '1fr' } }}>
-            {overallChallenges && (
-              <Box sx={(theme) => ({ p: 1.5, borderRadius: '10px', bgcolor: theme.palette.background.paper, border: `1px solid ${theme.palette.surface.border}` })}>
-                <Typography variant="caption" color="text.secondary" fontWeight={700} display="block" mb={0.5}>Challenges Faced</Typography>
-                <Typography variant="body2" color="text.primary">{overallChallenges}</Typography>
-              </Box>
-            )}
-            {overallImprovements && (
-              <Box sx={(theme) => ({ p: 1.5, borderRadius: '10px', bgcolor: theme.palette.background.paper, border: `1px solid ${theme.palette.surface.border}` })}>
-                <Typography variant="caption" color="text.secondary" fontWeight={700} display="block" mb={0.5}>Areas of Improvement</Typography>
-                <Typography variant="body2" color="text.primary">{overallImprovements}</Typography>
+      {(overallChallenges || overallImprovements || manualOverallRating > 0 || hasAnyEmpRating) && (
+        <Box sx={feedbackExtraStyles.overallCard}>
+          <Box sx={feedbackExtraStyles.summaryHead}>
+            <Typography variant="subtitle2">Overall Self-Assessment</Typography>
+            {hasAnyEmpRating && (
+              <Box sx={feedbackExtraStyles.pillGroup}>
+                <Rating size="small" precision={0.1} value={totalWeightedRating} readOnly />
+                <Pill tone={totalWeightedRating >= 4 ? 'success' : totalWeightedRating >= 3 ? 'info' : 'warning'} dot>
+                  {totalWeightedRating.toFixed(1)} / 5
+                </Pill>
               </Box>
             )}
           </Box>
-          {manualOverallRating > 0 && (
-            <Box display="flex" alignItems="center" gap={1}>
-              <Typography variant="caption" color="text.secondary" fontWeight={600}>Employee Manual Overall Rating:</Typography>
-              <Pill tone="primary" dot>{manualOverallRating} / 5 · {ACHIEVEMENT_LABELS[manualOverallRating] || ratingLabel(manualOverallRating)}</Pill>
+          {(overallChallenges || overallImprovements) && (
+            <Box sx={feedbackExtraStyles.overallGrid(Boolean(overallChallenges && overallImprovements))}>
+              {overallChallenges && (
+                <Box sx={feedbackExtraStyles.overallSubCard}>
+                  <Typography variant="subtitle2" color="text.secondary" mb={0.5}>
+                    Challenges Faced
+                  </Typography>
+                  <Typography variant="body2" color="text.primary">
+                    {overallChallenges}
+                  </Typography>
+                </Box>
+              )}
+              {overallImprovements && (
+                <Box sx={feedbackExtraStyles.overallSubCard}>
+                  <Typography variant="subtitle2" color="text.secondary" mb={0.5}>
+                    Project Suggestions
+                  </Typography>
+                  <Typography variant="body2" color="text.primary">
+                    {overallImprovements}
+                  </Typography>
+                </Box>
+              )}
             </Box>
           )}
+          <TextField
+            fullWidth
+            multiline
+            minRows={2}
+            value={overallNote}
+            onChange={(event) => setOverallNote(event.target.value.slice(0, 1000))}
+            sx={feedbackExtraStyles.inputPaper}
+          />
         </Box>
       )}
     </Box>

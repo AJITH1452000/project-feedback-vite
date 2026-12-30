@@ -7,7 +7,8 @@ import { upsert, useUpdateWorkspace } from './workspace.js';
 const applyPerson = (ws, person) => ({
   ...ws,
   people: upsert(ws.people || [], person),
-  users: person.role === 'employee' && person.active ? upsert(ws.users, person) : ws.users.filter((u) => u.id !== person.id),
+  users:
+    person.role === 'employee' && person.active ? upsert(ws.users, person) : ws.users.filter((u) => u.id !== person.id),
 });
 
 export function useCreateUser() {

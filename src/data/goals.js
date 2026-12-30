@@ -17,19 +17,37 @@ export const isActive = (g) => ACTIVE_STATUSES.includes(g.status);
 export const countsTowardWeight = (g) => g.status !== 'Rejected';
 
 export const STATUS_TONE = {
-  Draft: 'neutral', 'Pending Approval': 'warning', Approved: 'primary', 'Changes Requested': 'secondary', Rejected: 'error',
-  'Not Started': 'neutral', 'In Progress': 'info', 'On Hold': 'warning', Completed: 'success',
+  Draft: 'neutral',
+  'Pending Approval': 'warning',
+  Approved: 'primary',
+  'Changes Requested': 'secondary',
+  Rejected: 'error',
+  'Not Started': 'neutral',
+  'In Progress': 'info',
+  'On Hold': 'warning',
+  Completed: 'success',
 };
 export const PRIORITY_TONE = { High: 'error', Medium: 'warning', Low: 'neutral' };
 
 /* ------------------------------- Plans ---------------------------------- */
 export function getPlan(plans, u, period) {
-  return plans.find((p) => p.u === u && p.period === period) || { id: planId(u, period), u, period, stage: 'Goal setting', history: [] };
+  return (
+    plans.find((p) => p.u === u && p.period === period) || {
+      id: planId(u, period),
+      u,
+      period,
+      stage: 'Goal setting',
+      history: [],
+    }
+  );
 }
 
-export const goalsFor = (goals, u, period) => goals
-  .filter((x) => x.u === u && x.period === period)
-  .sort((a, b) => Number(b.status !== 'Rejected') - Number(a.status !== 'Rejected') || b.weight - a.weight || a.id - b.id);
+export const goalsFor = (goals, u, period) =>
+  goals
+    .filter((x) => x.u === u && x.period === period)
+    .sort(
+      (a, b) => Number(b.status !== 'Rejected') - Number(a.status !== 'Rejected') || b.weight - a.weight || a.id - b.id,
+    );
 
 export const totalWeight = (list) => list.filter(countsTowardWeight).reduce((sum, x) => sum + Number(x.weight || 0), 0);
 
@@ -50,7 +68,12 @@ export function weightedScore(list, key) {
 /** The score that counts: HR-finalized, or the manager's score when HR review is off. */
 export function effectiveScore(plan, hrReview) {
   if (typeof plan.finalScore === 'number') return plan.finalScore;
-  if (!hrReview && typeof plan.managerScore === 'number' && ['Evaluated', 'Discussed', 'Acknowledged'].includes(plan.stage)) return plan.managerScore;
+  if (
+    !hrReview &&
+    typeof plan.managerScore === 'number' &&
+    ['Evaluated', 'Discussed', 'Acknowledged'].includes(plan.stage)
+  )
+    return plan.managerScore;
   return null;
 }
 
@@ -75,8 +98,11 @@ export function appraisalStatus(plan, list) {
   const cycle = cycleFor(plan.period);
   if (cycle?.status === 'Draft') return 'Draft';
   const byStage = {
-    'Self-assessed': 'Manager Review Pending', Evaluated: 'HR Review Pending', Finalized: 'Feedback Pending',
-    Discussed: 'Acknowledgement Pending', Acknowledged: 'Completed',
+    'Self-assessed': 'Manager Review Pending',
+    Evaluated: 'HR Review Pending',
+    Finalized: 'Feedback Pending',
+    Discussed: 'Acknowledgement Pending',
+    Acknowledged: 'Completed',
   };
   let status = byStage[plan.stage];
   if (!status) {
@@ -84,8 +110,15 @@ export function appraisalStatus(plan, list) {
     const pending = counted.filter((g) => g.status === 'Pending Approval' || g.change);
     if (pending.length) {
       // Submitted = nothing reviewed yet; Under Review = the manager has started acting on the plan.
-      status = counted.some((g) => g.status !== 'Pending Approval' || g.change) || list.some((g) => g.status === 'Rejected') ? 'Under Review' : 'Submitted';
-    } else if (!counted.length || totalWeight(list) !== GOAL_RULES.totalWeight || counted.some((g) => EMPLOYEE_EDITABLE.includes(g.status))) {
+      status =
+        counted.some((g) => g.status !== 'Pending Approval' || g.change) || list.some((g) => g.status === 'Rejected')
+          ? 'Under Review'
+          : 'Submitted';
+    } else if (
+      !counted.length ||
+      totalWeight(list) !== GOAL_RULES.totalWeight ||
+      counted.some((g) => EMPLOYEE_EDITABLE.includes(g.status))
+    ) {
       status = 'Open';
     } else {
       status = cycle?.selfStart && today() < cycle.selfStart ? 'Approved' : 'Self-Appraisal Pending';
@@ -121,8 +154,10 @@ export function goalProblems(goal) {
   if (!range) problems.period = 'Choose a valid review period.';
   if (!goal.start) problems.start = 'Choose a start date.';
   if (!goal.due) problems.due = 'Choose a target date.';
-  if (range && goal.start && (goal.start < range.start || goal.start > range.end)) problems.start = `Within ${periodRangeText(goal.period)}.`;
-  if (range && goal.due && (goal.due < range.start || goal.due > range.end)) problems.due = `Within ${periodRangeText(goal.period)}.`;
+  if (range && goal.start && (goal.start < range.start || goal.start > range.end))
+    problems.start = `Within ${periodRangeText(goal.period)}.`;
+  if (range && goal.due && (goal.due < range.start || goal.due > range.end))
+    problems.due = `Within ${periodRangeText(goal.period)}.`;
   if (goal.start && goal.due && goal.due < goal.start) problems.due = 'Must be on or after the start date.';
   return problems;
 }
@@ -135,9 +170,27 @@ export function planChecks(list, period) {
   const invalid = counted.filter((g) => Object.keys(goalProblems({ ...g, period })).length).length;
   const has = counted.length > 0;
   return [
-    { id: 'total', ok: total === target, label: `Total weightage must equal ${target}%`, detail: total === target ? `${total}% allocated` : `${total}% allocated · ${total < target ? `${target - total}% left` : `${total - target}% over`}` },
-    { id: 'count', ok: has && counted.length <= maxGoals, label: `Up to ${maxGoals} goals`, detail: `${counted.length} goal${counted.length === 1 ? '' : 's'} (rejected goals excluded)` },
-    { id: 'valid', ok: has && !invalid, label: `KPI, target, ${minWeight}–${maxWeight}% weight and dates set`, detail: invalid ? `${invalid} goal(s) need fixing` : 'Every goal complete' },
+    {
+      id: 'total',
+      ok: total === target,
+      label: `Total weightage must equal ${target}%`,
+      detail:
+        total === target
+          ? `${total}% allocated`
+          : `${total}% allocated · ${total < target ? `${target - total}% left` : `${total - target}% over`}`,
+    },
+    {
+      id: 'count',
+      ok: has && counted.length <= maxGoals,
+      label: `Up to ${maxGoals} goals`,
+      detail: `${counted.length} goal${counted.length === 1 ? '' : 's'} (rejected goals excluded)`,
+    },
+    {
+      id: 'valid',
+      ok: has && !invalid,
+      label: `KPI, target, ${minWeight}–${maxWeight}% weight and dates set`,
+      detail: invalid ? `${invalid} goal(s) need fixing` : 'Every goal complete',
+    },
     { id: 'dates', ok: has, label: 'Dates inside the review period', detail: periodRangeText(period) },
   ];
 }

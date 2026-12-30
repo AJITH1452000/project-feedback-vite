@@ -16,7 +16,9 @@ export function useRemindEmployee() {
   const update = useUpdateWorkspace();
   return useMutation({
     mutationFn: ({ u, period }) => api.remindEmployee(u, period),
-    onSuccess: ({ plan }) => { if (plan) update((ws) => ({ ...ws, goalPlans: upsert(ws.goalPlans, plan) })); },
+    onSuccess: ({ plan }) => {
+      if (plan) update((ws) => ({ ...ws, goalPlans: upsert(ws.goalPlans, plan) }));
+    },
   });
 }
 

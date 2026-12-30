@@ -9,18 +9,34 @@ import Divider from '@mui/material/Divider';
 import Skeleton from '@mui/material/Skeleton';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { alpha, useTheme } from '@mui/material/styles';
+import { useTheme } from '@mui/material/styles';
 import {
-  AlertCircle, ArrowLeft, ArrowRight, Calendar, ChevronRight, Eye,
-  FolderKanban, Link2, Lock, Save, Send, Sparkles, UserRound,
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  ChevronRight,
+  Eye,
+  FolderKanban,
+  Link2,
+  Lock,
+  Save,
+  Send,
+  UserRound,
 } from 'lucide-react';
 import FeedbackResult from '../../components/common/FeedbackResult.jsx';
-import { Pill, UserAvatar } from '../../components/common/index.jsx';
+import { Pill } from '../../components/common/index.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
+import { selfEval as selfEvalStyles } from '../../styles/selfEval.js';
 import {
-  MAX_ACHIEVEMENT, MIN_ACHIEVEMENT, RATING_SCALE, buildInitialDrafts,
-  cardSurface, fieldSx, formatDateTime, gradientBtn, isGoalComplete,
-  normalizeGoals, validateGoalEntry,
+  MAX_ACHIEVEMENT,
+  MIN_ACHIEVEMENT,
+  RATING_SCALE,
+  buildInitialDrafts,
+  formatDateTime,
+  isGoalComplete,
+  normalizeGoals,
+  validateGoalEntry,
 } from './selfEval/helpers.js';
 import GoalsSidebar from './selfEval/GoalsSidebar.jsx';
 import OverallAssessmentCard from './selfEval/OverallAssessmentCard.jsx';
@@ -28,23 +44,17 @@ import { ReviewAllDialog, SubmitConfirmDialog } from './selfEval/ReviewDialogs.j
 
 export function SelfEvaluationSkeleton() {
   return (
-    <Box display="flex" flexDirection="column" gap={2.5}>
-      <Skeleton variant="rounded" height={116} sx={{ borderRadius: 4 }} />
-      <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', lg: '32% minmax(0, 1fr)' } }}>
-        <Skeleton variant="rounded" height={420} sx={{ borderRadius: 4 }} />
-        <Skeleton variant="rounded" height={560} sx={{ borderRadius: 4 }} />
+    <Box sx={selfEvalStyles.skeletonWrap}>
+      <Skeleton variant="rounded" height={116} sx={selfEvalStyles.skeletonHeader} />
+      <Box sx={selfEvalStyles.skeletonGrid}>
+        <Skeleton variant="rounded" height={420} sx={selfEvalStyles.skeletonPanel} />
+        <Skeleton variant="rounded" height={560} sx={selfEvalStyles.skeletonPanel} />
       </Box>
     </Box>
   );
 }
 
-export default function SelfEvaluationWorkspace({
-  workflow,
-  project,
-  user,
-  onSaveDraft,
-  onSubmitEvaluation,
-}) {
+export default function SelfEvaluationWorkspace({ workflow, project, onSaveDraft, onSubmitEvaluation }) {
   const theme = useTheme();
   const { notify } = useToast();
   const goals = useMemo(() => normalizeGoals(workflow), [workflow]);
@@ -56,7 +66,7 @@ export default function SelfEvaluationWorkspace({
   const [touched, setTouched] = useState({});
   const [reviewOpen, setReviewOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [resultStatus, setResultStatus] = useState('idle'); // idle | success | error
+  const [resultStatus, setResultStatus] = useState('idle');
 
   const isReadOnly = workflow.status !== 'employee_pending';
 
@@ -73,43 +83,43 @@ export default function SelfEvaluationWorkspace({
   const activeEntry = entries[activeGoal.id] || { rating: 0, achievements: '', evidence: '' };
 
   const completedCount = useMemo(
-    () => goals.filter((g) => isGoalComplete(entries[g.id])).length,
+    () => goals.filter((goal) => isGoalComplete(entries[goal.id])).length,
     [goals, entries],
   );
   const completionPct = goals.length ? Math.round((completedCount / goals.length) * 100) : 0;
   const allComplete = completedCount === goals.length && goals.length > 0;
 
-  const weightedScore = useMemo(() => goals.reduce((sum, g) => {
-    const rating = Number(entries[g.id]?.rating) || 0;
-    return sum + (rating * g.weightage) / 100;
-  }, 0), [goals, entries]);
+  const weightedScore = useMemo(
+    () => goals.reduce((sum, goal) => sum + ((Number(entries[goal.id]?.rating) || 0) * goal.weightage) / 100, 0),
+    [goals, entries],
+  );
   const performancePct = Math.round((weightedScore / 5) * 100);
 
   const activeErrors = useMemo(() => {
     const raw = validateGoalEntry(activeEntry);
-    const t = touched[activeGoal.id] || {};
+    const goalTouched = touched[activeGoal.id] || {};
     return {
-      rating: t.rating ? raw.rating : '',
-      achievements: t.achievements ? raw.achievements : '',
-      evidence: t.evidence ? raw.evidence : '',
+      rating: goalTouched.rating ? raw.rating : '',
+      achievements: goalTouched.achievements ? raw.achievements : '',
+      evidence: goalTouched.evidence ? raw.evidence : '',
     };
   }, [activeEntry, activeGoal.id, touched]);
 
   const buildPayload = () => {
-    const goalEvaluations = goals.map((g) => {
-      const e = entries[g.id] || {};
+    const goalEvaluations = goals.map((goal) => {
+      const entry = entries[goal.id] || {};
       return {
-        id: g.id,
-        rating: Number(e.rating) || 0,
-        achievements: (e.achievements || '').trim(),
-        comment: (e.achievements || '').trim(),
-        evidence: (e.evidence || '').trim(),
-        weightedScore: Number((((Number(e.rating) || 0) * g.weightage) / 100).toFixed(2)),
+        id: goal.id,
+        rating: Number(entry.rating) || 0,
+        achievements: (entry.achievements || '').trim(),
+        comment: (entry.achievements || '').trim(),
+        evidence: (entry.evidence || '').trim(),
+        weightedScore: Number((((Number(entry.rating) || 0) * goal.weightage) / 100).toFixed(2)),
       };
     });
-    const summaryLines = goals.map((g, i) => {
-      const ev = goalEvaluations[i];
-      return `${i + 1}. ${g.title} (${g.weightage}%) — Self-rating: ${ev.rating}/5\n   ${ev.achievements}`;
+    const summaryLines = goals.map((goal, index) => {
+      const evaluation = goalEvaluations[index];
+      return `${index + 1}. ${goal.title} (${goal.weightage}%) — Self-rating: ${evaluation.rating}/5\n   ${evaluation.achievements}`;
     });
     return {
       goalEvaluations,
@@ -128,11 +138,8 @@ export default function SelfEvaluationWorkspace({
   });
 
   const submitMutation = useMutation({
-    mutationFn: async () => onSubmitEvaluation(workflow.id, {
-      ...buildPayload(),
-      rejectionNote: '',
-      submittedAt: new Date().toISOString(),
-    }),
+    mutationFn: async () =>
+      onSubmitEvaluation(workflow.id, { ...buildPayload(), rejectionNote: '', submittedAt: new Date().toISOString() }),
     onSuccess: () => {
       setConfirmOpen(false);
       setReviewOpen(false);
@@ -146,19 +153,24 @@ export default function SelfEvaluationWorkspace({
 
   const updateField = (goalId, field, value) => {
     if (isReadOnly) return;
-    setEntries((cur) => ({ ...cur, [goalId]: { ...cur[goalId], [field]: value } }));
-    setTouched((cur) => ({ ...cur, [goalId]: { ...cur[goalId], [field]: true } }));
+    setEntries((currentEntries) => ({ ...currentEntries, [goalId]: { ...currentEntries[goalId], [field]: value } }));
+    setTouched((currentTouched) => ({ ...currentTouched, [goalId]: { ...currentTouched[goalId], [field]: true } }));
   };
 
   const touchGoal = (goalId) => {
-    setTouched((cur) => ({ ...cur, [goalId]: { rating: true, achievements: true, evidence: true } }));
+    setTouched((currentTouched) => ({
+      ...currentTouched,
+      [goalId]: { rating: true, achievements: true, evidence: true },
+    }));
   };
 
   const handleOpenConfirm = () => {
-    const firstIncomplete = goals.findIndex((g) => !isGoalComplete(entries[g.id]));
+    const firstIncomplete = goals.findIndex((goal) => !isGoalComplete(entries[goal.id]));
     if (firstIncomplete !== -1) {
       const nextTouched = {};
-      goals.forEach((g) => { nextTouched[g.id] = { rating: true, achievements: true, evidence: true }; });
+      goals.forEach((goal) => {
+        nextTouched[goal.id] = { rating: true, achievements: true, evidence: true };
+      });
       setTouched(nextTouched);
       setSelectedIndex(firstIncomplete);
       setReviewOpen(false);
@@ -178,81 +190,78 @@ export default function SelfEvaluationWorkspace({
     }
   };
 
-  const statusMeta = workflow.status === 'employee_pending'
-    ? (completedCount > 0 ? { label: 'In Progress', tone: 'warning' } : { label: 'Pending', tone: 'info' })
-    : workflow.status === 'manager_review'
-      ? { label: 'Awaiting Manager Review', tone: 'info' }
-      : { label: 'Accepted', tone: 'success' };
+  const statusMeta =
+    workflow.status === 'employee_pending'
+      ? completedCount > 0
+        ? { label: 'In Progress', tone: 'warning' }
+        : { label: 'Pending', tone: 'info' }
+      : workflow.status === 'manager_review'
+        ? { label: 'Awaiting Manager Review', tone: 'info' }
+        : { label: 'Accepted', tone: 'success' };
 
   const projectName = project?.n || workflow.projectName || 'Project';
   const reportingManager = project?.c || workflow.client || workflow.reviewerName || 'Manager';
   const achievementLen = (activeEntry.achievements || '').length;
 
   return (
-    <Box display="flex" flexDirection="column" gap={3}>
-      {/* Page Header */}
-      <Box sx={(theme) => ({ ...cardSurface(theme), p: { xs: 2, sm: 3 } })}>
-        <Box display="flex" flexDirection={{ xs: 'column', md: 'row' }} justifyContent="space-between" gap={2.5} alignItems={{ xs: 'flex-start', md: 'center' }}>
+    <Box sx={selfEvalStyles.pageStack}>
+      <Box sx={selfEvalStyles.card}>
+        <Box sx={selfEvalStyles.headerRow}>
           <Box minWidth={0} flex={1}>
-            <Box display="inline-flex" alignItems="center" gap={0.5} mb={0.75} color="text.secondary">
-              <Typography variant="caption" fontWeight={600}>My Reviews</Typography>
+            <Box sx={selfEvalStyles.breadcrumb}>
+              <Typography variant="caption">My Reviews</Typography>
               <ChevronRight size={14} />
-              <Typography variant="caption" fontWeight={700} sx={{ color: '#6754EB' }}>{projectName}</Typography>
-            </Box>
-
-            <Box display="flex" alignItems="center" gap={1.5} flexWrap="wrap">
-              <Typography variant="h2" fontWeight={700} sx={{ fontSize: { xs: '1.35rem', sm: '1.65rem' }, letterSpacing: '-0.02em' }}>
-                Quarterly Self-Evaluation
+              <Typography variant="caption" sx={selfEvalStyles.breadcrumbActive}>
+                {projectName}
               </Typography>
-              <Pill tone={statusMeta.tone} dot>{statusMeta.label}</Pill>
             </Box>
 
-            <Box display="flex" flexWrap="wrap" alignItems="center" columnGap={2.5} rowGap={0.75} mt={1.25} color="text.secondary">
-              <Box display="inline-flex" alignItems="center" gap={0.75}>
+            <Box sx={selfEvalStyles.titleRow}>
+              <Typography variant="h2">Quarterly Self-Evaluation</Typography>
+              <Pill tone={statusMeta.tone} dot>
+                {statusMeta.label}
+              </Pill>
+            </Box>
+
+            <Box sx={selfEvalStyles.metaRow}>
+              <Box sx={selfEvalStyles.metaItem}>
                 <FolderKanban size={15} />
-                <Typography variant="caption">Project: <b>{projectName}</b></Typography>
+                <Typography variant="caption">
+                  Project: <b>{projectName}</b>
+                </Typography>
               </Box>
-              <Box display="inline-flex" alignItems="center" gap={0.75}>
+              <Box sx={selfEvalStyles.metaItem}>
                 <Calendar size={15} />
-                <Typography variant="caption">Period: <b>{workflow.period || 'Q4 2026'}</b></Typography>
+                <Typography variant="caption">
+                  Period: <b>{workflow.period || 'Q4 2026'}</b>
+                </Typography>
               </Box>
-              <Box display="inline-flex" alignItems="center" gap={0.75}>
+              <Box sx={selfEvalStyles.metaItem}>
                 <UserRound size={15} />
-                <Typography variant="caption">Reporting Manager / Client: <b>{reportingManager}</b></Typography>
+                <Typography variant="caption">
+                  Reporting Manager / Client: <b>{reportingManager}</b>
+                </Typography>
               </Box>
-            </Box>
-          </Box>
-
-          <Box
-            sx={(theme) => ({
-              display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1.25, borderRadius: '12px',
-              bgcolor: theme.palette.surface.subtle, border: `1px solid ${theme.palette.surface.border}`, flexShrink: 0,
-            })}
-          >
-            <UserAvatar name={user?.name || workflow.employeeName} size={42} />
-            <Box minWidth={0}>
-              <Typography variant="subtitle2" fontWeight={700} noWrap>{user?.name || workflow.employeeName}</Typography>
-              <Typography variant="caption" color="text.secondary" noWrap display="block">{user?.title || workflow.role || 'Team Member'}</Typography>
             </Box>
           </Box>
         </Box>
 
         {workflow.rejectionNote && !isReadOnly && (
-          <Alert severity="warning" icon={<AlertCircle size={18} />} sx={{ mt: 2, borderRadius: '10px' }}>
+          <Alert severity="warning" icon={<AlertCircle size={18} />} sx={selfEvalStyles.alertBox}>
             <strong>Returned by manager:</strong> {workflow.rejectionNote}
           </Alert>
         )}
         {isReadOnly && (
-          <Alert severity="info" icon={<Lock size={18} />} sx={{ mt: 2, borderRadius: '10px' }}>
+          <Alert severity="info" icon={<Lock size={18} />} sx={selfEvalStyles.alertBox}>
             <strong>{statusMeta.label}.</strong>{' '}
             {workflow.submittedAt ? `Submitted on ${formatDateTime(workflow.submittedAt)}. ` : ''}
-            All responses are now read-only. Manager ratings and confidential feedback remain hidden until officially released.
+            All responses are now read-only. Manager ratings and confidential feedback remain hidden until officially
+            released.
           </Alert>
         )}
       </Box>
 
-      {/* Two-Column Layout */}
-      <Box sx={{ display: 'grid', gap: 3, alignItems: 'start', gridTemplateColumns: { xs: '1fr', lg: 'minmax(290px, 32%) minmax(0, 68%)' } }}>
+      <Box sx={selfEvalStyles.twoCol}>
         <GoalsSidebar
           goals={goals}
           entries={entries}
@@ -265,158 +274,186 @@ export default function SelfEvaluationWorkspace({
           performancePct={performancePct}
         />
 
-        <Box sx={(theme) => ({ ...cardSurface(theme), p: { xs: 2, sm: 3 }, display: 'flex', flexDirection: 'column', gap: 3 })}>
+        <Box sx={selfEvalStyles.cardStack}>
           <Box>
-            <Box display="flex" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1} mb={1}>
-              <Typography variant="overline" fontWeight={700} sx={{ color: '#6754EB', letterSpacing: '0.06em' }}>
+            <Box sx={selfEvalStyles.overallHead} mb={1}>
+              <Typography variant="overline" sx={selfEvalStyles.eyebrow}>
                 Goal {selectedIndex + 1} of {goals.length}
               </Typography>
-              <Chip
-                label={`Weightage: ${activeGoal.weightage}%`}
-                size="small"
-                sx={{ fontWeight: 700, bgcolor: alpha('#6754EB', 0.1), color: '#6754EB', border: `1px solid ${alpha('#6754EB', 0.25)}` }}
-              />
+              <Chip label={`Weightage: ${activeGoal.weightage}%`} size="small" sx={selfEvalStyles.weightChip} />
             </Box>
-            <Typography variant="h3" fontWeight={700} sx={{ fontSize: { xs: '1.15rem', sm: '1.35rem' }, mb: 1.75 }}>
-              {activeGoal.title}
-            </Typography>
-
-            <Box
-              sx={(theme) => ({
-                p: 2, borderRadius: '12px',
-                bgcolor: theme.palette.mode === 'dark' ? alpha('#6754EB', 0.08) : '#F6F7FC',
-                border: `1px solid ${theme.palette.surface.border}`, borderLeft: '3px solid #6754EB',
-              })}
-            >
-              <Box display="inline-flex" alignItems="center" gap={0.75} mb={0.5}>
-                <Sparkles size={14} color="#6754EB" />
-                <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Manager-Defined Expectations (Read-only)
-                </Typography>
-              </Box>
-              <Typography variant="body2" color="text.primary" sx={{ lineHeight: 1.6 }}>{activeGoal.expectation}</Typography>
-            </Box>
+            <Typography variant="h3">{activeGoal.title}</Typography>
           </Box>
 
-          {/* Self-Rating */}
           <Box>
-            <Box display="flex" alignItems="center" justifyContent="space-between" mb={1.25}>
-              <Typography variant="subtitle2" fontWeight={700}>Self-Rating <Box component="span" color="error.main">*</Box></Typography>
+            <Box sx={selfEvalStyles.ratingHead}>
+              <Typography variant="subtitle2">
+                Self-Rating{' '}
+                <Box component="span" sx={selfEvalStyles.required}>
+                  *
+                </Box>
+              </Typography>
               {activeEntry.rating > 0 && (
-                <Typography variant="caption" fontWeight={700} sx={{ color: '#6754EB' }}>
-                  Weighted contribution: {(((activeEntry.rating * activeGoal.weightage) / 100)).toFixed(2)} pts
+                <Typography variant="caption" sx={selfEvalStyles.accentText}>
+                  Weighted contribution: {((activeEntry.rating * activeGoal.weightage) / 100).toFixed(2)} pts
                 </Typography>
               )}
             </Box>
 
-            <Box
-              role="radiogroup"
-              aria-label="Self rating"
-              sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(5, minmax(0, 1fr))' } }}
-            >
-              {RATING_SCALE.map((r) => {
-                const selected = activeEntry.rating === r.value;
+            <Box role="radiogroup" aria-label="Self rating" sx={selfEvalStyles.ratingGrid}>
+              {RATING_SCALE.map((option) => {
+                const selected = activeEntry.rating === option.value;
                 return (
                   <Box
-                    key={r.value}
+                    key={option.value}
                     component="button"
                     type="button"
                     role="radio"
                     aria-checked={selected}
                     disabled={isReadOnly}
-                    onClick={() => updateField(activeGoal.id, 'rating', r.value)}
-                    onKeyDown={(e) => handleRatingKeyDown(e, r.value)}
-                    sx={(theme) => ({
-                      font: 'inherit', cursor: isReadOnly ? 'default' : 'pointer', textAlign: 'center',
-                      p: { xs: 1.25, sm: 1.5 }, borderRadius: '12px',
-                      border: `1.5px solid ${selected ? '#6754EB' : theme.palette.surface.border}`,
-                      bgcolor: selected ? alpha('#6754EB', theme.palette.mode === 'dark' ? 0.2 : 0.08) : theme.palette.background.paper,
-                      transition: 'all 200ms ease', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.4,
-                      '&:hover': !isReadOnly ? { borderColor: '#6754EB', transform: 'translateY(-2px)', boxShadow: '0 6px 14px rgba(103, 84, 235, 0.14)' } : {},
-                      '&:focus-visible': { outline: '2px solid #6754EB', outlineOffset: 2 },
-                    })}
+                    onClick={() => updateField(activeGoal.id, 'rating', option.value)}
+                    onKeyDown={(event) => handleRatingKeyDown(event, option.value)}
+                    sx={selfEvalStyles.ratingCard(selected, isReadOnly)}
                   >
-                    <Typography sx={{ fontSize: '1.5rem', fontWeight: 800, lineHeight: 1.1, color: selected ? '#6754EB' : 'text.primary' }}>{r.value}</Typography>
-                    <Typography variant="caption" fontWeight={700} color={selected ? '#6754EB' : 'text.primary'} lineHeight={1.25}>{r.label}</Typography>
+                    <Typography variant="h2" sx={selfEvalStyles.ratingNumber(selected)}>
+                      {option.value}
+                    </Typography>
+                    <Typography variant="caption" sx={selfEvalStyles.ratingLabel(selected)}>
+                      {option.label}
+                    </Typography>
                   </Box>
                 );
               })}
             </Box>
-            {activeErrors.rating && <Typography variant="caption" color="error.main" display="block" mt={0.75}>{activeErrors.rating}</Typography>}
+            {activeErrors.rating && (
+              <Typography variant="caption" sx={selfEvalStyles.errorCaption}>
+                {activeErrors.rating}
+              </Typography>
+            )}
           </Box>
 
-          {/* Evaluation Text Fields */}
-          <Box display="flex" flexDirection="column" gap={2.25}>
+          <Box sx={selfEvalStyles.fieldsStack}>
             <Box>
-              <Box display="flex" justifyContent="space-between" alignItems="center" mb={0.75}>
-                <Typography variant="subtitle2" fontWeight={700}>A. What did I achieve? <Box component="span" color="error.main">*</Box></Typography>
-                <Typography variant="caption" color={achievementLen < MIN_ACHIEVEMENT && touched[activeGoal.id]?.achievements ? 'error.main' : 'text.secondary'}>
+              <Box sx={selfEvalStyles.fieldHead}>
+                <Typography variant="subtitle2">
+                  A. What did I achieve?{' '}
+                  <Box component="span" sx={selfEvalStyles.required}>
+                    *
+                  </Box>
+                </Typography>
+                <Typography
+                  variant="caption"
+                  color={
+                    achievementLen < MIN_ACHIEVEMENT && touched[activeGoal.id]?.achievements
+                      ? 'error.main'
+                      : 'text.secondary'
+                  }
+                >
                   {achievementLen} / {MAX_ACHIEVEMENT}
                 </Typography>
               </Box>
               <TextField
-                fullWidth multiline minRows={4} disabled={isReadOnly}
+                fullWidth
+                multiline
+                minRows={4}
+                disabled={isReadOnly}
                 value={activeEntry.achievements}
-                onChange={(e) => updateField(activeGoal.id, 'achievements', e.target.value.slice(0, MAX_ACHIEVEMENT))}
-                onBlur={() => setTouched((c) => ({ ...c, [activeGoal.id]: { ...c[activeGoal.id], achievements: true } }))}
+                onChange={(event) =>
+                  updateField(activeGoal.id, 'achievements', event.target.value.slice(0, MAX_ACHIEVEMENT))
+                }
+                onBlur={() =>
+                  setTouched((currentTouched) => ({
+                    ...currentTouched,
+                    [activeGoal.id]: { ...currentTouched[activeGoal.id], achievements: true },
+                  }))
+                }
                 error={Boolean(activeErrors.achievements)}
                 helperText={activeErrors.achievements || 'Minimum 12 characters describing measurable outcomes.'}
                 placeholder="Describe your contribution, measurable achievements, results and challenges faced."
-                sx={fieldSx}
+                sx={selfEvalStyles.fieldInput}
               />
             </Box>
 
             <Box>
-              <Box display="inline-flex" alignItems="center" gap={0.75} mb={0.75}>
+              <Box sx={selfEvalStyles.fieldLabelRow}>
                 <Link2 size={14} />
-                <Typography variant="subtitle2" fontWeight={700}>B. Supporting Evidence</Typography>
-                <Typography variant="caption" color="text.secondary">(Optional)</Typography>
+                <Typography variant="subtitle2">B. Supporting Evidence</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  (Optional)
+                </Typography>
               </Box>
               <TextField
-                fullWidth disabled={isReadOnly}
+                fullWidth
+                disabled={isReadOnly}
                 value={activeEntry.evidence}
-                onChange={(e) => updateField(activeGoal.id, 'evidence', e.target.value.slice(0, 500))}
-                onBlur={() => setTouched((c) => ({ ...c, [activeGoal.id]: { ...c[activeGoal.id], evidence: true } }))}
+                onChange={(event) => updateField(activeGoal.id, 'evidence', event.target.value.slice(0, 500))}
+                onBlur={() =>
+                  setTouched((currentTouched) => ({
+                    ...currentTouched,
+                    [activeGoal.id]: { ...currentTouched[activeGoal.id], evidence: true },
+                  }))
+                }
                 error={Boolean(activeErrors.evidence)}
-                helperText={activeErrors.evidence || 'Enter Jira ticket IDs, Bitbucket PR links, documents or report references.'}
+                helperText={
+                  activeErrors.evidence || 'Enter Jira ticket IDs, Bitbucket PR links, documents or report references.'
+                }
                 placeholder="e.g. JIRA-1042, https://bitbucket.org/org/repo/pull-requests/12"
-                sx={fieldSx}
+                sx={selfEvalStyles.fieldInput}
               />
             </Box>
           </Box>
 
           <Divider />
 
-          {/* Action Buttons */}
-          <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1.5}>
-            <Box display="flex" gap={1} flexWrap="wrap">
-              <Button variant="outlined" startIcon={<ArrowLeft size={16} />} disabled={selectedIndex === 0}
-                onClick={() => setSelectedIndex((i) => Math.max(0, i - 1))} sx={{ borderRadius: '10px', textTransform: 'none' }}>
+          <Box sx={selfEvalStyles.actionsRow}>
+            <Box sx={selfEvalStyles.actionGroup}>
+              <Button
+                variant="outlined"
+                startIcon={<ArrowLeft size={16} />}
+                disabled={selectedIndex === 0}
+                onClick={() => setSelectedIndex((currentIndex) => Math.max(0, currentIndex - 1))}
+              >
                 Previous Goal
               </Button>
               {!isReadOnly && (
-                <Button variant="outlined" startIcon={draftMutation.isPending ? <CircularProgress size={14} /> : <Save size={16} />}
-                  disabled={draftMutation.isPending || submitMutation.isPending} onClick={() => draftMutation.mutate()}
-                  sx={{ borderRadius: '10px', textTransform: 'none' }}>
+                <Button
+                  variant="outlined"
+                  startIcon={draftMutation.isPending ? <CircularProgress size={14} /> : <Save size={16} />}
+                  disabled={draftMutation.isPending || submitMutation.isPending}
+                  onClick={() => draftMutation.mutate()}
+                >
                   Save Draft
                 </Button>
               )}
             </Box>
 
-            <Box display="flex" gap={1} flexWrap="wrap">
-              <Button variant="outlined" startIcon={<Eye size={16} />} onClick={() => setReviewOpen(true)} sx={{ borderRadius: '10px', textTransform: 'none' }}>
+            <Box sx={selfEvalStyles.actionGroup}>
+              <Button variant="outlined" startIcon={<Eye size={16} />} onClick={() => setReviewOpen(true)}>
                 Review All
               </Button>
               {selectedIndex < goals.length - 1 ? (
-                <Button variant="contained" endIcon={<ArrowRight size={16} />}
-                  onClick={() => { touchGoal(activeGoal.id); setSelectedIndex((i) => Math.min(goals.length - 1, i + 1)); }} sx={gradientBtn}>
+                <Button
+                  variant="contained"
+                  endIcon={<ArrowRight size={16} />}
+                  onClick={() => {
+                    touchGoal(activeGoal.id);
+                    setSelectedIndex((currentIndex) => Math.min(goals.length - 1, currentIndex + 1));
+                  }}
+                  sx={selfEvalStyles.primaryBtn}
+                >
                   Next Goal
                 </Button>
               ) : (
                 !isReadOnly && (
-                  <Button variant="contained" disabled={submitMutation.isPending}
-                    endIcon={submitMutation.isPending ? <CircularProgress size={16} color="inherit" /> : <Send size={16} />}
-                    onClick={handleOpenConfirm} sx={gradientBtn}>
+                  <Button
+                    variant="contained"
+                    disabled={submitMutation.isPending}
+                    endIcon={
+                      submitMutation.isPending ? <CircularProgress size={16} color="inherit" /> : <Send size={16} />
+                    }
+                    onClick={handleOpenConfirm}
+                    sx={selfEvalStyles.primaryBtn}
+                  >
                     {submitMutation.isPending ? 'Submitting…' : 'Submit Evaluation to Manager'}
                   </Button>
                 )
@@ -451,7 +488,10 @@ export default function SelfEvaluationWorkspace({
         weightedScore={weightedScore}
         performancePct={performancePct}
         submitting={submitMutation.isPending}
-        onEditGoal={(i) => { setSelectedIndex(i); setReviewOpen(false); }}
+        onEditGoal={(goalIndex) => {
+          setSelectedIndex(goalIndex);
+          setReviewOpen(false);
+        }}
         onSubmit={handleOpenConfirm}
       />
 
@@ -470,10 +510,15 @@ export default function SelfEvaluationWorkspace({
         rating={manualOverallRating || Math.round(weightedScore)}
         theme={theme.palette.mode === 'dark' ? 'dark' : 'light'}
         title={resultStatus === 'success' ? 'Self-evaluation submitted' : 'Evaluation not sent'}
-        message={resultStatus === 'success'
-          ? 'Your manager can now review your goals and self-rating.'
-          : 'Your ratings and comments are still here. Please try again.'}
-        onRetry={() => { setResultStatus('idle'); submitMutation.mutate(); }}
+        message={
+          resultStatus === 'success'
+            ? 'Your manager can now review your goals and self-rating.'
+            : 'Your ratings and comments are still here. Please try again.'
+        }
+        onRetry={() => {
+          setResultStatus('idle');
+          submitMutation.mutate();
+        }}
         onClose={() => setResultStatus('idle')}
       />
     </Box>

@@ -1,97 +1,420 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
+import InputAdornment from '@mui/material/InputAdornment';
+import LinearProgress from '@mui/material/LinearProgress';
+import MenuItem from '@mui/material/MenuItem';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { AlertTriangle, CheckCircle2, Flag, ShieldAlert, Siren } from 'lucide-react';
-import {
-  EmptyState, FilterChips, PageHeader, Pill, ScoreBadge, SectionCard, StatCard, UserAvatar, toneForRisk,
-} from '../../components/common/index.jsx';
-import ResponsiveTable from '../../components/common/ResponsiveTable.jsx';
+import { Search } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useData } from '../../context/DataContext.jsx';
-import { findProject, findUser, formatDate, riskFor } from '../../data/selectors.js';
-import { grid, page, text } from '../../styles/common.js';
-import { people as s } from '../../styles/pages.js';
+import { useToast } from '../../context/ToastContext.jsx';
+import { REVIEW_PERIODS } from '../../data/constants.js';
+import { peopleSkills as peopleSkillStyles } from '../../styles/peopleSkills.js';
+import EmployeeDrawer from './components/EmployeeDrawer.jsx';
+import OverviewTab from './components/OverviewTab.jsx';
+import { BellCurveTab, StaffingRiskTab, TopPerformersTab } from './components/SecondaryTabs.jsx';
+import { CaseHistoryTab, HrReviewTab, ImprovementPlansTab } from './components/WorkflowTabs.jsx';
+import {
+  CASE_STORAGE_KEY,
+  HR_STORAGE_KEY,
+  PIP_STORAGE_KEY,
+  buildDistribution,
+  buildEmployeeRows,
+  deriveInitialTimeline,
+  readJsonStorage,
+  writeJsonStorage,
+} from './peopleHelpers.js';
+
+const TABS = [
+  { key: 'overview', label: 'Overview' },
+  { key: 'bell-curve', label: 'Bell Curve' },
+  { key: 'top-performers', label: 'Top Performers' },
+  { key: 'improvement-plans', label: 'Improvement Plans' },
+  { key: 'hr-review', label: 'HR Review' },
+  { key: 'case-history', label: 'Case History' },
+  { key: 'staffing-risk', label: 'Staffing Risk' },
+];
 
 export default function People() {
   const { users, reviews, projects } = useData();
-  const [params] = useSearchParams();
-  const focusId = Number(params.get('member')) || null;
-  const [level, setLevel] = useState('All');
+  const { user } = useAuth();
+  const { notify } = useToast();
 
-  const rows = useMemo(() => users
-    .map((u) => ({ u, ...riskFor(reviews, u.id), reviewCount: reviews.filter((r) => r.u === u.id).length }))
-    .sort((a, b) => (a.u.id === focusId ? -1 : b.u.id === focusId ? 1 : 0) || b.fl - a.fl || a.a - b.a), [users, reviews, focusId]);
+  const [tab, setTab] = useState('overview');
+  const [period, setPeriod] = useState('All Periods');
+  const [search, setSearch] = useState('');
+  const [department, setDepartment] = useState('All');
+  const [projectId, setProjectId] = useState('All');
+  const [summaryFilter, setSummaryFilter] = useState('All');
+  const [selectedInterval, setSelectedInterval] = useState(null);
+  const [selectedEmployee, setSelectedEmployee] = useState(null);
+  const [preselectedEmployee, setPreselectedEmployee] = useState(null);
 
-  const high = rows.filter((x) => x.lvl === 'High').length;
-  const medium = rows.filter((x) => x.lvl === 'Medium').length;
-  const totalFlags = reviews.reduce((n, r) => n + r.f.length, 0);
-  const visible = level === 'All' ? rows : rows.filter((x) => x.lvl === level);
-  const incidents = reviews.filter((r) => r.f.length).sort((a, b) => b.d.localeCompare(a.d));
+  const [plans, setPlans] = useState(() => readJsonStorage(PIP_STORAGE_KEY, []));
+  const [hrNotes, setHrNotes] = useState(() => readJsonStorage(HR_STORAGE_KEY, []));
+  const [extraCases, setExtraCases] = useState(() => readJsonStorage(CASE_STORAGE_KEY, []));
 
-  const columns = [
-    { key: 'member', label: 'Team member', primary: true, render: (x) => (
-      <Box sx={s.memberCell}>
-        <UserAvatar name={x.u.n} size={34} />
-        <Box minWidth={0}>
-          <Typography variant="subtitle2" sx={text.ellipsis}>{x.u.n}{x.u.id === focusId ? ' · selected' : ''}</Typography>
-          <Typography variant="caption" color="text.secondary">{x.u.t}</Typography>
-        </Box>
-      </Box>
-    ) },
-    { key: 'track', label: 'Track', render: (x) => <Pill tone={x.u.r === 'Lead' ? 'primary' : 'neutral'}>{x.u.r}</Pill> },
-    { key: 'projects', label: 'Projects', render: (x) => projects.filter((p) => p.t.includes(x.u.id)).length },
-    { key: 'avg', label: 'Avg rating', render: (x) => (x.reviewCount ? <ScoreBadge value={x.a} /> : <Typography variant="caption" color="text.secondary">No reviews</Typography>) },
-    { key: 'flags', label: 'Flags', render: (x) => <Typography variant="body2" sx={x.fl ? text.error : text.success}>{x.fl} incident{x.fl === 1 ? '' : 's'}</Typography> },
-    { key: 'risk', label: 'Risk level', render: (x) => <Pill tone={toneForRisk(x.lvl)} dot>{x.lvl} risk</Pill> },
-  ];
+  const allRows = useMemo(() => buildEmployeeRows(users, reviews, projects), [users, reviews, projects]);
+
+  const departments = useMemo(
+    () => Array.from(new Set(allRows.map((r) => r.department).filter(Boolean))).sort(),
+    [allRows],
+  );
+
+  const filteredRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allRows.filter((r) => {
+      if (q && !`${r.name} ${r.designation} ${r.department}`.toLowerCase().includes(q)) return false;
+      if (department !== 'All' && r.department !== department) return false;
+      if (projectId !== 'All' && !r.projectIds.includes(Number(projectId))) return false;
+      return true;
+    });
+  }, [allRows, search, department, projectId]);
+
+  const distribution = useMemo(() => buildDistribution(filteredRows), [filteredRows]);
+
+  const reviewedCount = useMemo(() => filteredRows.filter((r) => r.reviewCount > 0).length, [filteredRows]);
+  const coveragePct = filteredRows.length ? Math.round((reviewedCount / filteredRows.length) * 100) : 0;
+
+  const timelineEntries = useMemo(() => {
+    const derived = deriveInitialTimeline(filteredRows, plans, hrNotes);
+    return [...extraCases, ...derived].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  }, [filteredRows, plans, hrNotes, extraCases]);
+
+  const appendCase = (entry) => {
+    setExtraCases((cur) => {
+      const next = [entry, ...cur];
+      writeJsonStorage(CASE_STORAGE_KEY, next);
+      return next;
+    });
+  };
+
+  const handleSavePlan = (plan) => {
+    setPlans((cur) => {
+      const next = [plan, ...cur];
+      writeJsonStorage(PIP_STORAGE_KEY, next);
+      return next;
+    });
+    appendCase({
+      id: `case-${Date.now()}`,
+      date: plan.startDate || new Date().toISOString().slice(0, 10),
+      employeeName: plan.employeeName,
+      category: `Improvement Plan · ${plan.status}`,
+      tone: 'warning',
+      summary: plan.goal,
+      actor: plan.responsibleManager || user?.name || 'Manager',
+    });
+    notify(`Improvement plan saved for ${plan.employeeName}.`);
+  };
+
+  const handleAddProgressReview = (planId, review) => {
+    const target = plans.find((p) => p.id === planId);
+    setPlans((cur) => {
+      const next = cur.map((p) =>
+        p.id === planId
+          ? {
+              ...p,
+              progressReviews: [review, ...(Array.isArray(p.progressReviews) ? p.progressReviews : [])],
+              nextCheckInDate: review.nextCheckInDate || p.nextCheckInDate,
+            }
+          : p,
+      );
+      writeJsonStorage(PIP_STORAGE_KEY, next);
+      return next;
+    });
+    if (target) {
+      appendCase({
+        id: `pr-case-${Date.now()}`,
+        date: review.reviewDate,
+        employeeName: target.employeeName,
+        category: `Progress Review · ${review.progressStatus}`,
+        tone:
+          review.progressStatus === 'No Improvement'
+            ? 'error'
+            : review.progressStatus === 'Needs Support'
+              ? 'warning'
+              : 'success',
+        summary: `${review.currentResult} — ${review.managerComments || review.progressSummary || ''}`,
+        actor: review.reviewedBy,
+      });
+      notify(`Progress review saved for ${target.employeeName}.`);
+    }
+  };
+
+  const handleUpdateStage = (planId, status) => {
+    const target = plans.find((p) => p.id === planId);
+    setPlans((cur) => {
+      const next = cur.map((p) => (p.id === planId ? { ...p, status } : p));
+      writeJsonStorage(PIP_STORAGE_KEY, next);
+      return next;
+    });
+    if (target) {
+      appendCase({
+        id: `stage-${Date.now()}`,
+        date: new Date().toISOString().slice(0, 10),
+        employeeName: target.employeeName,
+        category: `Stage · ${status}`,
+        tone: status === 'Completed' ? 'success' : status === 'Employee Discussion' ? 'info' : 'primary',
+        summary: `Plan moved from ${target.status} to ${status}.`,
+        actor: user?.name || 'Manager',
+      });
+      notify(`${target.employeeName} moved to ${status}.`);
+    }
+  };
+
+  const handleFinalizeOutcome = (planId, { decisionDate, outcome, finalSummary, decidedBy }) => {
+    const target = plans.find((p) => p.id === planId);
+    const isReopen = outcome === 'Extend Improvement Plan' || outcome === 'Additional Support';
+    const isHr = outcome === 'Refer to HR';
+
+    setPlans((cur) => {
+      const next = cur.map((p) => {
+        if (p.id !== planId) return p;
+        if (isReopen) {
+          return {
+            ...p,
+            status: 'Draft',
+            outcome,
+            finalSummary,
+            decisionDate,
+            decidedBy,
+          };
+        }
+        return {
+          ...p,
+          status: isHr ? 'HR Review Pending' : 'Completed',
+          hrReviewPending: isHr,
+          outcome,
+          finalSummary,
+          decisionDate,
+          decidedBy,
+          finalizedAt: new Date().toISOString(),
+        };
+      });
+      writeJsonStorage(PIP_STORAGE_KEY, next);
+      return next;
+    });
+
+    if (target) {
+      appendCase({
+        id: `final-${Date.now()}`,
+        date: decisionDate,
+        employeeName: target.employeeName,
+        category: `Final Outcome · ${outcome}`,
+        tone: outcome === 'Goals Achieved' ? 'success' : isHr ? 'warning' : 'info',
+        summary: finalSummary,
+        actor: decidedBy,
+      });
+      if (isHr) {
+        setPreselectedEmployee({ id: target.employeeId, name: target.employeeName });
+        notify(`${target.employeeName} referred to HR Review.`, 'warning');
+      } else if (isReopen) {
+        notify(`${target.employeeName} returned to Step 6 (${outcome}).`);
+      } else {
+        notify(`Final outcome saved for ${target.employeeName}.`);
+      }
+    }
+  };
+
+  const handleUpdateOutcome = (planId, outcome) => {
+    const target = plans.find((p) => p.id === planId);
+    setPlans((cur) => {
+      const next = cur.map((p) =>
+        p.id === planId ? { ...p, outcome, status: outcome === 'Goals Achieved' ? 'Completed' : p.status } : p,
+      );
+      writeJsonStorage(PIP_STORAGE_KEY, next);
+      return next;
+    });
+    if (target) {
+      appendCase({
+        id: `out-${Date.now()}`,
+        date: new Date().toISOString().slice(0, 10),
+        employeeName: target.employeeName,
+        category: 'Plan Outcome',
+        tone: outcome === 'Goals Achieved' ? 'success' : 'info',
+        summary: `Outcome updated to ${outcome}.`,
+        actor: user?.name || 'Manager',
+      });
+    }
+    notify(`Outcome updated to ${outcome}.`);
+  };
+
+  const handleSaveHrNote = (note) => {
+    setHrNotes((cur) => {
+      const next = [note, ...cur];
+      writeJsonStorage(HR_STORAGE_KEY, next);
+      return next;
+    });
+    notify(`HR recommendation recorded for ${note.employeeName}.`);
+  };
+
+  const openPlanFor = (emp) => {
+    setPreselectedEmployee(emp);
+    setSelectedEmployee(null);
+    setTab('improvement-plans');
+  };
+
+  const openHrFor = (emp) => {
+    setPreselectedEmployee(emp);
+    setSelectedEmployee(null);
+    setTab('hr-review');
+  };
 
   return (
-    <Box sx={page.root}>
-      <PageHeader eyebrow="Staffing intelligence" title="People & skills risk" description="Operational signals that help resource managers protect delivery timelines and balance project teams." />
-
-      <Box sx={page.stack}>
-        <Box sx={grid.kpis}>
-          <StatCard label="High risk" value={high} icon={Siren} tone="error" trend="Immediate action" footer="Multiple flags or sub-3 rating" />
-          <StatCard label="Watchlist" value={medium} icon={AlertTriangle} tone="warning" trend="Monitor" footer="Emerging flags noted" />
-          <StatCard label="Low risk / cleared" value={users.length - high - medium} icon={CheckCircle2} tone="success" trend="Ready" footer="For leadership & staffing" />
-          <StatCard label="Flag incidents" value={totalFlags} icon={Flag} tone="primary" footer="Across all projects" />
+    <Box sx={peopleSkillStyles.root}>
+      <Box sx={peopleSkillStyles.headerCard}>
+        <Box sx={peopleSkillStyles.headerTop}>
+          <Typography variant="h2">Employee & Skills</Typography>
+          <Box sx={peopleSkillStyles.coverageWrap}>
+            <Box sx={peopleSkillStyles.coverageRow}>
+              <Typography variant="caption" color="text.secondary">
+                Review Coverage
+              </Typography>
+              <Typography variant="subtitle2">
+                {reviewedCount} / {filteredRows.length} ({coveragePct}%)
+              </Typography>
+            </Box>
+            <LinearProgress variant="determinate" value={coveragePct} sx={peopleSkillStyles.coverageBar} />
+          </Box>
         </Box>
 
-        <SectionCard title="Staffing risk matrix" subtitle="Risk = flags × 2 + low-rating penalties, per the shared scoring rules." icon={ShieldAlert}
-          action={<FilterChips label="Filter by risk" value={level} onChange={setLevel}
-            options={[{ value: 'All', label: `All (${rows.length})` }, { value: 'High', label: `High (${high})` }, { value: 'Medium', label: `Medium (${medium})` }, { value: 'Low', label: 'Low' }]} />}>
-          <ResponsiveTable columns={columns} rows={visible} getKey={(x) => x.u.id} emptyText="No members match the selected risk filter." />
-        </SectionCard>
-
-        <SectionCard title="Flagged incidents & observations" subtitle="Verbatim context for ongoing staffing reviews." icon={AlertTriangle}>
-          {incidents.length ? (
-            <Box display="flex" flexDirection="column" gap={1.5}>
-              {incidents.map((r) => {
-                const member = findUser(users, r.u);
-                return (
-                  <Box key={r.id} sx={s.incident}>
-                    <Box sx={s.incidentHead}>
-                      <Box sx={s.memberCell}>
-                        <UserAvatar name={member.n} size={32} />
-                        <Box minWidth={0}>
-                          <Typography variant="subtitle2">{member.n}</Typography>
-                          <Typography variant="caption" color="text.secondary">on {findProject(projects, r.p).n}</Typography>
-                        </Box>
-                      </Box>
-                      <Box sx={s.flags}>{r.f.map((flag) => <Pill key={flag} tone="error">{flag}</Pill>)}</Box>
-                    </Box>
-                    <Typography variant="body2" sx={text.quote}>“{r.note}”</Typography>
-                    <Box sx={s.meta}>
-                      <Typography variant="caption">Reported by <strong>{r.by}</strong></Typography>
-                      <Typography variant="caption">· {formatDate(r.d)}</Typography>
-                    </Box>
-                  </Box>
-                );
-              })}
-            </Box>
-          ) : <EmptyState icon={CheckCircle2} title="No flagged incidents" description="No reviews currently carry delivery flags." />}
-        </SectionCard>
+        <Box sx={peopleSkillStyles.filtersGrid}>
+          <TextField
+            size="small"
+            placeholder="Search employee..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Search size={16} />
+                </InputAdornment>
+              ),
+            }}
+          />
+          <TextField
+            select
+            size="small"
+            label="Review Period"
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+          >
+            <MenuItem value="All Periods">All Periods</MenuItem>
+            {REVIEW_PERIODS.map((p) => (
+              <MenuItem key={p} value={p}>
+                {p}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            select
+            size="small"
+            label="Department"
+            value={department}
+            onChange={(e) => setDepartment(e.target.value)}
+          >
+            <MenuItem value="All">All Departments</MenuItem>
+            {departments.map((d) => (
+              <MenuItem key={d} value={d}>
+                {d}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            select
+            size="small"
+            label="Project"
+            value={projectId}
+            onChange={(e) => setProjectId(e.target.value)}
+          >
+            <MenuItem value="All">All Projects</MenuItem>
+            {projects.map((p) => (
+              <MenuItem key={p.id} value={String(p.id)}>
+                {p.n}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Box>
       </Box>
+
+      <Box sx={peopleSkillStyles.tabsBar}>
+        <Tabs
+          value={tab}
+          onChange={(_, val) => setTab(val)}
+          variant="scrollable"
+          scrollButtons="auto"
+          aria-label="People and Skills sections"
+        >
+          {TABS.map((t) => (
+            <Tab key={t.key} value={t.key} label={t.label} sx={peopleSkillStyles.tab} />
+          ))}
+        </Tabs>
+      </Box>
+
+      {tab === 'overview' && (
+        <OverviewTab
+          rows={filteredRows}
+          distribution={distribution}
+          summaryFilter={summaryFilter}
+          onSummaryFilter={setSummaryFilter}
+          selectedInterval={selectedInterval}
+          onSelectInterval={setSelectedInterval}
+          onViewAllTop={() => setTab('top-performers')}
+          onSelectEmployee={setSelectedEmployee}
+        />
+      )}
+
+      {tab === 'bell-curve' && (
+        <BellCurveTab
+          rows={filteredRows}
+          distribution={distribution}
+          selectedInterval={selectedInterval}
+          onSelectInterval={setSelectedInterval}
+          onSelectEmployee={setSelectedEmployee}
+        />
+      )}
+
+      {tab === 'top-performers' && <TopPerformersTab rows={filteredRows} onSelectEmployee={setSelectedEmployee} />}
+
+      {tab === 'improvement-plans' && (
+        <ImprovementPlansTab
+          rows={allRows}
+          plans={plans}
+          preselectedEmployee={preselectedEmployee}
+          currentUser={user}
+          onSavePlan={handleSavePlan}
+          onAddProgressReview={handleAddProgressReview}
+          onFinalizeOutcome={handleFinalizeOutcome}
+          onUpdateStage={handleUpdateStage}
+          onUpdateOutcome={handleUpdateOutcome}
+        />
+      )}
+
+      {tab === 'hr-review' && (
+        <HrReviewTab
+          rows={allRows}
+          plans={plans}
+          hrNotes={hrNotes}
+          preselectedEmployee={preselectedEmployee}
+          currentUser={user}
+          onSaveHrNote={handleSaveHrNote}
+        />
+      )}
+
+      {tab === 'case-history' && <CaseHistoryTab entries={timelineEntries} />}
+
+      {tab === 'staffing-risk' && <StaffingRiskTab rows={filteredRows} onSelectEmployee={setSelectedEmployee} />}
+
+      <EmployeeDrawer
+        employee={selectedEmployee}
+        projects={projects}
+        onClose={() => setSelectedEmployee(null)}
+        onStartPlan={openPlanFor}
+        onOpenHr={openHrFor}
+      />
     </Box>
   );
 }

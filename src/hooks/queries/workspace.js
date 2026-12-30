@@ -11,7 +11,17 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { registerCycles } from '../../data/cycles.js';
 
 export const EMPTY_WORKSPACE = {
-  projects: [], users: [], reviews: [], history: [], signals: [], notifications: [], settings: null, goals: [], goalPlans: [], people: [], cycles: [],
+  projects: [],
+  users: [],
+  reviews: [],
+  history: [],
+  signals: [],
+  notifications: [],
+  settings: null,
+  goals: [],
+  goalPlans: [],
+  people: [],
+  cycles: [],
 };
 
 export const queryKeys = {
@@ -51,7 +61,14 @@ export function useUpdateWorkspace() {
 }
 
 /* ----------------------------- Slice hooks ------------------------------ */
-const selectGoalData = (ws) => ({ goals: ws.goals, goalPlans: ws.goalPlans, users: ws.users, people: ws.people, settings: ws.settings, cycles: ws.cycles || [] });
+const selectGoalData = (ws) => ({
+  goals: ws.goals,
+  goalPlans: ws.goalPlans,
+  users: ws.users,
+  people: ws.people,
+  settings: ws.settings,
+  cycles: ws.cycles || [],
+});
 
 /** Goals, plans, users and settings — everything the goal screens need. */
 export function useGoalData() {

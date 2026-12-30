@@ -15,10 +15,14 @@ export default function usePeriod() {
   const names = visible.map((c) => c.period);
   const value = params.get('period');
   const period = names.includes(value) ? value : defaultCycle(visible)?.period || '';
-  const setPeriod = (next) => setParams((cur) => {
-    const copy = new URLSearchParams(cur);
-    copy.set('period', next);
-    return copy;
-  }, { replace: true });
+  const setPeriod = (next) =>
+    setParams(
+      (cur) => {
+        const copy = new URLSearchParams(cur);
+        copy.set('period', next);
+        return copy;
+      },
+      { replace: true },
+    );
   return [period, setPeriod, visible];
 }

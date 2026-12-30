@@ -13,20 +13,21 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { RATING_PRINCIPLES } from '../../data/constants.js';
 import { formatDate } from '../../data/selectors.js';
 import { text } from '../../styles/common.js';
-import { feedback as s, people } from '../../styles/pages.js';
+import { feedbackExtras as feedbackExtraStyles } from '../../styles/feedbackExtras.js';
+import { feedback as feedbackStyles, people } from '../../styles/pages.js';
 
 const STEPS = [
   { title: 'Manager fills review form', desc: 'Details, work examples and growth notes' },
   { title: 'Employee evaluation', desc: 'Employee adds comments, achievements and context' },
-  { title: 'Manager accepts or rejects', desc: 'Review employee evaluation before rating' },
+  { title: 'Start appraisal / Send back', desc: 'Review employee evaluation before rating' },
   { title: 'Performance rating & finalize', desc: 'Score the 4 areas, confirm discussion and save' },
 ];
 
 const WorkflowConnector = styled(StepConnector)(({ theme }) => ({
   [`&.${stepConnectorClasses.alternativeLabel}`]: {
-    top: 17,
-    left: 'calc(-50% + 22px)',
-    right: 'calc(50% + 22px)',
+    top: 14,
+    left: 'calc(-50% + 18px)',
+    right: 'calc(50% + 18px)',
   },
   [`&.${stepConnectorClasses.active} .${stepConnectorClasses.line}`]: {
     background: theme.palette.brand.gradient,
@@ -44,92 +45,105 @@ const WorkflowConnector = styled(StepConnector)(({ theme }) => ({
 
 function WorkflowStepIcon({ active, completed, icon }) {
   return (
-    <Box
-      sx={(theme) => ({
-        width: 34,
-        height: 34,
-        borderRadius: '50%',
-        display: 'grid',
-        placeItems: 'center',
-        fontWeight: 700,
-        fontSize: '0.82rem',
-        transition: 'all 200ms ease',
-        ...(completed || active
-          ? {
-            background: theme.palette.brand.gradient,
-            color: theme.palette.primary.contrastText,
-            boxShadow: active ? theme.palette.shadow.brand : 'none',
-          }
-          : {
-            bgcolor: theme.palette.surface.muted,
-            color: theme.palette.text.secondary,
-            border: `1.5px solid ${theme.palette.surface.borderStrong}`,
-          }),
-      })}
-    >
-      {completed ? <Check size={16} /> : icon}
+    <Box sx={feedbackExtraStyles.stepIcon(active, completed)}>
+      {completed ? <Check size={14} /> : <Typography variant="caption">{icon}</Typography>}
     </Box>
   );
 }
 
-export function ReviewWorkflow({ currentStep = 1 }) {
+export function ReviewWorkflow({ currentStep = 1, showReminder = true }) {
   const { notify } = useToast();
   return (
-    <SectionCard
-      title="Review workflow"
-      subtitle="Keep feedback timely and auditable."
-      icon={GitBranch}
-      action={(
-        <Button size="small" variant="outlined" startIcon={<BellRing size={15} />} onClick={() => notify('Discussion reminder sent to the employee.')}>
-          Send discussion reminder
-        </Button>
-      )}
-    >
-      <Box sx={{ width: '100%', overflowX: 'auto', py: 0.5 }}>
+    <Box sx={feedbackExtraStyles.workflowCard}>
+      <Box sx={feedbackExtraStyles.workflowHead}>
+        <Box sx={feedbackExtraStyles.workflowTitleRow}>
+          <Box sx={feedbackExtraStyles.workflowIconBox}>
+            <GitBranch size={16} />
+          </Box>
+          <Typography variant="subtitle1">Review workflow</Typography>
+        </Box>
+        {showReminder && (
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<BellRing size={14} />}
+            onClick={() => notify('Discussion reminder sent to the employee.')}
+          >
+            Send discussion reminder
+          </Button>
+        )}
+      </Box>
+      <Box sx={feedbackExtraStyles.workflowWrap}>
         <Stepper
           activeStep={Math.max(0, currentStep - 1)}
           alternativeLabel
           connector={<WorkflowConnector />}
-          sx={{ minWidth: 560 }}
+          sx={feedbackExtraStyles.stepper}
         >
           {STEPS.map((step) => (
             <Step key={step.title}>
               <StepLabel StepIconComponent={WorkflowStepIcon}>
-                <Typography variant="subtitle2" fontWeight={700} color="text.primary">
+                <Typography variant="caption" color="text.primary">
                   {step.title}
-                </Typography>
-                <Typography variant="caption" color="text.secondary" display="block" mt={0.25}>
-                  {step.desc}
                 </Typography>
               </StepLabel>
             </Step>
           ))}
         </Stepper>
       </Box>
-    </SectionCard>
+    </Box>
   );
 }
 
 export function ReviewHistory({ history, onNewReview }) {
   const columns = [
-    { key: 'employee', label: 'Employee', primary: true, render: (h) => (
-      <Box sx={people.memberCell}>
-        <UserAvatar name={h.employee} size={32} />
-        <Box minWidth={0}>
-          <Typography variant="subtitle2" sx={text.ellipsis}>{h.employee}</Typography>
-          <Typography variant="caption" color="text.secondary">{h.role}</Typography>
+    {
+      key: 'employee',
+      label: 'Employee',
+      primary: true,
+      render: (record) => (
+        <Box sx={people.memberCell}>
+          <UserAvatar name={record.employee} size={32} />
+          <Box minWidth={0}>
+            <Typography variant="subtitle2" sx={text.ellipsis}>
+              {record.employee}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              {record.role}
+            </Typography>
+          </Box>
         </Box>
-      </Box>
-    ) },
+      ),
+    },
     { key: 'project', label: 'Project' },
     { key: 'period', label: 'Period' },
-    { key: 'date', label: 'Date', render: (h) => formatDate(h.date) },
-    { key: 'rating', label: 'Rating', render: (h) => (typeof h.rating === 'number' ? <ScoreBadge value={h.rating} /> : '—') },
-    { key: 'status', label: 'Status', render: (h) => <Pill tone={toneForStatus(h.status)} dot>{h.status}</Pill> },
+    { key: 'date', label: 'Date', render: (record) => formatDate(record.date) },
+    {
+      key: 'rating',
+      label: 'Rating',
+      render: (record) => (typeof record.rating === 'number' ? <ScoreBadge value={record.rating} /> : '—'),
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      render: (record) => (
+        <Pill tone={toneForStatus(record.status)} dot>
+          {record.status}
+        </Pill>
+      ),
+    },
   ];
   return (
-    <SectionCard title="Recent project reviews" subtitle={`${history.length} reviews in the audit trail`} icon={History}
-      action={<Button variant="contained" startIcon={<Plus size={16} />} onClick={onNewReview}>New review</Button>}>
+    <SectionCard
+      title="Recent project reviews"
+      subtitle={`${history.length} reviews in the audit trail`}
+      icon={History}
+      action={
+        <Button variant="contained" startIcon={<Plus size={16} />} onClick={onNewReview}>
+          New review
+        </Button>
+      }
+    >
       <ResponsiveTable columns={columns} rows={history} emptyText="No reviews yet." />
     </SectionCard>
   );
@@ -137,18 +151,24 @@ export function ReviewHistory({ history, onNewReview }) {
 
 export function RatingGuide() {
   return (
-    <Box display="flex" flexDirection="column" gap={1.5}>
-      <SectionCard title="Rating guide & review principles" subtitle="Use the same observable standards across employees and projects.">
+    <Box sx={feedbackExtraStyles.summaryStack}>
+      <SectionCard
+        title="Rating guide & review principles"
+        subtitle="Use the same observable standards across employees and projects."
+      >
         <Typography variant="body2" color="text.secondary">
-          Rate each of the four dimensions on a 1–5 scale. The overall score is the average of the dimensions and is a discussion aid — the final outcome is always a human decision supported by concrete examples.
+          Rate each of the four dimensions on a 1–5 scale. The overall score is the average of the dimensions and is a
+          discussion aid — the final outcome is always a human decision supported by concrete examples.
         </Typography>
       </SectionCard>
-      {RATING_PRINCIPLES.map((p) => (
-        <Box key={p.level} sx={s.principle(p.level)}>
-          <Box sx={s.principleLevel(p.level)}>{p.level}</Box>
+      {RATING_PRINCIPLES.map((principle) => (
+        <Box key={principle.level} sx={feedbackStyles.principle(principle.level)}>
+          <Box sx={feedbackStyles.principleLevel(principle.level)}>{principle.level}</Box>
           <Box>
-            <Typography variant="h4">{p.label}</Typography>
-            <Typography variant="body2" color="text.secondary" mt={0.5}>{p.desc}</Typography>
+            <Typography variant="h4">{principle.label}</Typography>
+            <Typography variant="body2" color="text.secondary" mt={0.5}>
+              {principle.desc}
+            </Typography>
           </Box>
         </Box>
       ))}

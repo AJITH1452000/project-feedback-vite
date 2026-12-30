@@ -9,14 +9,21 @@ import react from '@vitejs/plugin-react';
 function devReviewWorkflowsPlugin() {
   let items = [];
 
-  const readJson = (req) => new Promise((resolve, reject) => {
-    let body = '';
-    req.on('data', (chunk) => { body += chunk; });
-    req.on('end', () => {
-      try { resolve(body ? JSON.parse(body) : {}); } catch (err) { reject(err); }
+  const readJson = (req) =>
+    new Promise((resolve, reject) => {
+      let body = '';
+      req.on('data', (chunk) => {
+        body += chunk;
+      });
+      req.on('end', () => {
+        try {
+          resolve(body ? JSON.parse(body) : {});
+        } catch (err) {
+          reject(err);
+        }
+      });
+      req.on('error', reject);
     });
-    req.on('error', reject);
-  });
 
   const sendJson = (res, status, data) => {
     res.statusCode = status;
@@ -97,9 +104,16 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
-          if (id.includes('@mui/x-charts') || id.includes('d3-') || id.includes('@mui/x-internals')) return 'vendor-charts';
+          if (id.includes('@mui/x-charts') || id.includes('d3-') || id.includes('@mui/x-internals'))
+            return 'vendor-charts';
           if (id.includes('@mui') || id.includes('@emotion')) return 'vendor-mui';
-          if (id.includes('react-router') || id.includes('react-dom') || id.includes('/react/') || id.includes('scheduler')) return 'vendor-react';
+          if (
+            id.includes('react-router') ||
+            id.includes('react-dom') ||
+            id.includes('/react/') ||
+            id.includes('scheduler')
+          )
+            return 'vendor-react';
           if (id.includes('lucide-react')) return 'vendor-icons';
           return undefined;
         },

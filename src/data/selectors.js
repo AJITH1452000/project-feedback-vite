@@ -6,11 +6,21 @@ export const f1 = (value) => (typeof value === 'number' && !Number.isNaN(value) 
 /** Rubric reviews average their 4 scores; quick project feedback uses its overall rating. */
 export const reviewAvg = (review) => (review?.s?.length ? avg(review.s) : Number(review?.o) || 0);
 
-export const findUser = (users, id) => users.find((u) => u.id === id) || { id, n: 'Team member', r: 'Member', t: 'Specialist' };
-export const findProject = (projects, id) => projects.find((p) => p.id === id) || { id, n: 'Enterprise project', c: 'Client', t: [] };
+export const findUser = (users, id) =>
+  users.find((u) => u.id === id) || { id, n: 'Team member', r: 'Member', t: 'Specialist' };
+export const findProject = (projects, id) =>
+  projects.find((p) => p.id === id) || { id, n: 'Enterprise project', c: 'Client', t: [] };
 
 export function initials(name = '') {
-  return name.replace(/[^\p{L}\s]/gu, ' ').trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() || '').join('') || 'U';
+  return (
+    name
+      .replace(/[^\p{L}\s]/gu, ' ')
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() || '')
+      .join('') || 'U'
+  );
 }
 
 /** "just now", "5 min ago", "3 h ago", "Yesterday", or a date. Non-ISO strings are returned as-is. */

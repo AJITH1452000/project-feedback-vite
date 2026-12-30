@@ -38,19 +38,19 @@ export const login = {
     animation: `${drift} ${variant === 'a' ? 11 : 14}s ease-in-out infinite`,
     ...(variant === 'a'
       ? {
-        width: { xs: 280, md: 480 },
-        height: { xs: 280, md: 480 },
-        top: { xs: -100, md: -160 },
-        left: '18%',
-        bgcolor: alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.28 : 0.2),
-      }
+          width: { xs: 280, md: 480 },
+          height: { xs: 280, md: 480 },
+          top: { xs: -100, md: -160 },
+          left: '18%',
+          bgcolor: alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.28 : 0.2),
+        }
       : {
-        width: { xs: 240, md: 420 },
-        height: { xs: 240, md: 420 },
-        bottom: { xs: -100, md: -160 },
-        right: '16%',
-        bgcolor: alpha(theme.palette.secondary.main, theme.palette.mode === 'dark' ? 0.24 : 0.18),
-      }),
+          width: { xs: 240, md: 420 },
+          height: { xs: 240, md: 420 },
+          bottom: { xs: -100, md: -160 },
+          right: '16%',
+          bgcolor: alpha(theme.palette.secondary.main, theme.palette.mode === 'dark' ? 0.24 : 0.18),
+        }),
   }),
   themeToggle: (theme) => ({
     position: 'fixed',
@@ -78,9 +78,10 @@ export const login = {
     backdropFilter: 'blur(20px)',
     border: `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(20,27,52,0.08)'}`,
     borderRadius: '24px',
-    boxShadow: theme.palette.mode === 'dark'
-      ? '0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(141,130,255,0.08)'
-      : '0 20px 60px rgba(20, 27, 52, 0.08), 0 2px 10px rgba(91, 76, 240, 0.06)',
+    boxShadow:
+      theme.palette.mode === 'dark'
+        ? '0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(141,130,255,0.08)'
+        : '0 20px 60px rgba(20, 27, 52, 0.08), 0 2px 10px rgba(91, 76, 240, 0.06)',
     p: { xs: 3, sm: 4.5 },
   }),
   brandWrap: {
@@ -156,6 +157,7 @@ export const login = {
     bgcolor: theme.palette.primary.soft,
     color: theme.palette.primary.main,
   }),
+  alert: { mt: 2, borderRadius: 3 },
   footerNote: {
     textAlign: 'center',
     color: 'text.secondary',

@@ -23,11 +23,7 @@ export function useAddProjectMember() {
       const previous = queryClient.getQueryData(key);
       update((ws) => ({
         ...ws,
-        projects: ws.projects.map((p) => (
-          p.id === projectId && !p.t.includes(id)
-            ? { ...p, t: [...p.t, id] }
-            : p
-        )),
+        projects: ws.projects.map((p) => (p.id === projectId && !p.t.includes(id) ? { ...p, t: [...p.t, id] } : p)),
       }));
       return { previous, key };
     },
@@ -54,17 +50,17 @@ export function useRemoveProjectMember() {
       const previous = queryClient.getQueryData(key);
       update((ws) => ({
         ...ws,
-        projects: ws.projects.map((p) => (
+        projects: ws.projects.map((p) =>
           p.id === projectId
             ? {
-              ...p,
-              t: p.t.filter((id) => id !== employeeId),
-              members: Array.isArray(p.members)
-                ? p.members.filter((m) => (m.employeeId ?? m.userId ?? m.id) !== employeeId)
-                : p.members,
-            }
-            : p
-        )),
+                ...p,
+                t: p.t.filter((id) => id !== employeeId),
+                members: Array.isArray(p.members)
+                  ? p.members.filter((m) => (m.employeeId ?? m.userId ?? m.id) !== employeeId)
+                  : p.members,
+              }
+            : p,
+        ),
       }));
       return { previous, key };
     },

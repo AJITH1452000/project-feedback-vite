@@ -19,12 +19,22 @@ export default function AppLayout() {
   const { pathname } = useLocation();
   const { status, error, reload, live } = useData();
 
-  useEffect(() => { setNavOpen(false); window.scrollTo({ top: 0 }); }, [pathname]);
+  useEffect(() => {
+    setNavOpen(false);
+    window.scrollTo({ top: 0 });
+  }, [pathname]);
 
   let body;
   if (status === 'error') {
     body = (
-      <Alert severity="error" action={<Button color="inherit" size="small" onClick={reload}>Retry</Button>}>
+      <Alert
+        severity="error"
+        action={
+          <Button color="inherit" size="small" onClick={reload}>
+            Retry
+          </Button>
+        }
+      >
         {error}
       </Alert>
     );
@@ -43,12 +53,18 @@ export default function AppLayout() {
       <Sidebar isDesktop={isDesktop} mobileOpen={navOpen} onClose={() => setNavOpen(false)} />
       <Box sx={shell.main}>
         <TopBar onOpenNav={() => setNavOpen(true)} />
-        <Box component="main" sx={shell.content}>{body}</Box>
+        <Box component="main" sx={shell.content}>
+          {body}
+        </Box>
         <Box component="footer" sx={shell.footer}>
           <Typography variant="caption">© 2026 ProFeed · Project feedback system</Typography>
           <Typography variant="caption" sx={shell.liveStatus}>
             <Box component="span" sx={shell.liveDot(live === 'live' ? 'success' : 'warning')} />
-            {live === 'live' ? 'Live · real-time updates on' : live === 'offline' ? 'Offline · reconnecting to server…' : 'Connecting…'}
+            {live === 'live'
+              ? 'Live · real-time updates on'
+              : live === 'offline'
+                ? 'Offline · reconnecting to server…'
+                : 'Connecting…'}
           </Typography>
         </Box>
       </Box>

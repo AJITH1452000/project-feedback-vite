@@ -51,12 +51,20 @@ function ServerUnavailable({ message, onRetry }) {
   return (
     <Box sx={loader.screen} role="alert">
       <Box sx={loader.inner} maxWidth={440}>
-        <Box sx={loader.mark}><ServerCrash size={22} /></Box>
+        <Box sx={loader.mark}>
+          <ServerCrash size={22} />
+        </Box>
         <Typography variant="h3">Can’t reach the ProFeed server</Typography>
         <Typography variant="body2" color="text.secondary">
-          {message || 'The API server is not responding.'} Start everything with <Box component="code" sx={text.code}>npm run dev</Box>, then try again.
+          {message || 'The API server is not responding.'} Start everything with{' '}
+          <Box component="code" sx={text.code}>
+            npm run dev
+          </Box>
+          , then try again.
         </Typography>
-        <Button variant="contained" startIcon={<RefreshCw size={16} />} onClick={onRetry}>Try again</Button>
+        <Button variant="contained" startIcon={<RefreshCw size={16} />} onClick={onRetry}>
+          Try again
+        </Button>
       </Box>
     </Box>
   );
@@ -70,21 +78,111 @@ export default function App() {
   return (
     <Suspense fallback={<PageLoader fullScreen />}>
       <Routes>
-        <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
-        <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
+        <Route
+          path="/login"
+          element={
+            <PublicOnly>
+              <Login />
+            </PublicOnly>
+          }
+        />
+        <Route
+          element={
+            <RequireAuth>
+              <AppLayout />
+            </RequireAuth>
+          }
+        >
           <Route index element={<HomeRedirect />} />
-          <Route path="dashboard" element={<RequireAuth roles={manager}><Dashboard /></RequireAuth>} />
-          <Route path="projects" element={<RequireAuth roles={manager}><Projects /></RequireAuth>} />
-          <Route path="feedback" element={<RequireAuth roles={manager}><Feedback /></RequireAuth>} />
-          <Route path="people" element={<RequireAuth roles={manager}><People /></RequireAuth>} />
-          <Route path="reports" element={<RequireAuth roles={manager}><Reports /></RequireAuth>} />
-          <Route path="me" element={<RequireAuth roles={['employee']}><MyPerformance /></RequireAuth>} />
+          <Route
+            path="dashboard"
+            element={
+              <RequireAuth roles={manager}>
+                <Dashboard />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="projects"
+            element={
+              <RequireAuth roles={manager}>
+                <Projects />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="feedback"
+            element={
+              <RequireAuth roles={manager}>
+                <Feedback />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="people"
+            element={
+              <RequireAuth roles={manager}>
+                <People />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="reports"
+            element={
+              <RequireAuth roles={manager}>
+                <Reports />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="me"
+            element={
+              <RequireAuth roles={['employee']}>
+                <MyPerformance />
+              </RequireAuth>
+            }
+          />
           <Route path="goals" element={<Goals />} />
-          <Route path="templates" element={<RequireAuth roles={['manager', 'hr']}><Templates /></RequireAuth>} />
-          <Route path="goals/:userId" element={<RequireAuth roles={['manager', 'hr']}><Goals /></RequireAuth>} />
-          <Route path="hr-review" element={<RequireAuth roles={['hr']}><HrReview /></RequireAuth>} />
-          <Route path="cycles" element={<RequireAuth roles={['hr']}><Cycles /></RequireAuth>} />
-          <Route path="users" element={<RequireAuth roles={['manager', 'hr']}><Users /></RequireAuth>} />
+          <Route
+            path="templates"
+            element={
+              <RequireAuth roles={['manager', 'hr']}>
+                <Templates />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="goals/:userId"
+            element={
+              <RequireAuth roles={['manager', 'hr']}>
+                <Goals />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="hr-review"
+            element={
+              <RequireAuth roles={['hr']}>
+                <HrReview />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="cycles"
+            element={
+              <RequireAuth roles={['hr']}>
+                <Cycles />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="users"
+            element={
+              <RequireAuth roles={['manager', 'hr']}>
+                <Users />
+              </RequireAuth>
+            }
+          />
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<NotFound />} />
         </Route>

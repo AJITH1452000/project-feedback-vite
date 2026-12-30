@@ -20,8 +20,7 @@ npm run dev          # Starts Vite dev server on http://127.0.0.1:5173
 Copy `.env.example` to `.env`:
 
 ```env
-VITE_API_URL=/api/v1
-API_PROXY_TARGET=http://192.168.0.10:8007
+VITE_API_URL=http://203.88.119.83:8081/api/v1
 ```
 
 ## Project structure

@@ -16,7 +16,7 @@ import { useUpdateUser } from '../../hooks/queries/users.js';
 import { useWorkspaceQuery } from '../../hooks/queries/workspace.js';
 import { formatDate } from '../../data/selectors.js';
 import { page, text } from '../../styles/common.js';
-import { goals as s } from '../../styles/pages.js';
+import { goals as goalStyles } from '../../styles/pages.js';
 
 const ROLE_LABEL = Object.fromEntries(ROLES.map((r) => [r.value, r.label]));
 const ROLE_TONE = { manager: 'primary', hr: 'secondary', employee: 'neutral' };
@@ -37,7 +37,9 @@ export default function Users() {
   const canEdit = (p) => isHr || (p.role === 'employee' && p.managerId === user.userId);
   const rows = people
     .filter((p) => role === 'all' || (role === 'inactive' ? !p.active : p.role === role && p.active))
-    .filter((p) => !query.trim() || `${p.n} ${p.email} ${p.t} ${p.dept}`.toLowerCase().includes(query.trim().toLowerCase()));
+    .filter(
+      (p) => !query.trim() || `${p.n} ${p.email} ${p.t} ${p.dept}`.toLowerCase().includes(query.trim().toLowerCase()),
+    );
 
   const counts = {
     all: people.length,
@@ -49,33 +51,97 @@ export default function Users() {
 
   const columns = [
     {
-      key: 'name', label: 'Person', primary: true, sortValue: (p) => p.n,
+      key: 'name',
+      label: 'Person',
+      primary: true,
+      sortValue: (p) => p.n,
       render: (p) => (
         <Box display="flex" alignItems="center" gap={1.25} minWidth={0} sx={{ opacity: p.active ? 1 : 0.55 }}>
           <UserAvatar name={p.n} size={34} />
           <Box minWidth={0}>
-            <Typography variant="subtitle2" sx={text.ellipsis}>{p.n}{p.id === user.userId ? ' (you)' : ''}</Typography>
-            <Typography variant="caption" color="text.secondary" sx={text.ellipsis} component="div">{p.email}</Typography>
+            <Typography variant="subtitle2" sx={text.ellipsis}>
+              {p.n}
+              {p.id === user.userId ? ' (you)' : ''}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={text.ellipsis} component="div">
+              {p.email}
+            </Typography>
           </Box>
         </Box>
       ),
     },
-    { key: 'role', label: 'Role', sortValue: (p) => p.role, render: (p) => <Pill tone={ROLE_TONE[p.role]}>{ROLE_LABEL[p.role]}</Pill> },
-    { key: 'title', label: 'Title', sortValue: (p) => p.t, render: (p) => <Box><Typography variant="body2">{p.t}</Typography><Typography variant="caption" color="text.secondary">{p.dept} · {p.r}</Typography></Box> },
-    { key: 'manager', label: 'Reports to', sortValue: (p) => byId[p.managerId]?.n || '', render: (p) => byId[p.managerId]?.n || '—' },
-    { key: 'status', label: 'Status', sortValue: (p) => (p.active ? 0 : 1), render: (p) => <Pill tone={p.active ? 'success' : 'neutral'} dot>{p.active ? 'Active' : 'Deactivated'}</Pill> },
-    { key: 'added', label: 'Added', sortValue: (p) => p.createdAt, render: (p) => formatDate(p.createdAt?.slice(0, 10)) },
     {
-      key: 'actions', label: '', align: 'right',
-      render: (p) => (canEdit(p) && p.id !== user.userId ? (
-        <Box display="flex" gap={0.5} justifyContent="flex-end" flexWrap="wrap">
-          <Button size="small" startIcon={<Pencil size={14} />} onClick={() => setDialog({ mode: 'edit', person: p })}>Edit</Button>
-          <Button size="small" startIcon={<KeyRound size={14} />} onClick={() => setDialog({ mode: 'password', person: p })}>Password</Button>
-          <Button size="small" color={p.active ? 'error' : 'success'} startIcon={p.active ? <UserX size={14} /> : <UserCheck size={14} />} onClick={() => setToggling(p)}>
-            {p.active ? 'Deactivate' : 'Reactivate'}
-          </Button>
+      key: 'role',
+      label: 'Role',
+      sortValue: (p) => p.role,
+      render: (p) => <Pill tone={ROLE_TONE[p.role]}>{ROLE_LABEL[p.role]}</Pill>,
+    },
+    {
+      key: 'title',
+      label: 'Title',
+      sortValue: (p) => p.t,
+      render: (p) => (
+        <Box>
+          <Typography variant="body2">{p.t}</Typography>
+          <Typography variant="caption" color="text.secondary">
+            {p.dept} · {p.r}
+          </Typography>
         </Box>
-      ) : null),
+      ),
+    },
+    {
+      key: 'manager',
+      label: 'Reports to',
+      sortValue: (p) => byId[p.managerId]?.n || '',
+      render: (p) => byId[p.managerId]?.n || '—',
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      sortValue: (p) => (p.active ? 0 : 1),
+      render: (p) => (
+        <Pill tone={p.active ? 'success' : 'neutral'} dot>
+          {p.active ? 'Active' : 'Deactivated'}
+        </Pill>
+      ),
+    },
+    {
+      key: 'added',
+      label: 'Added',
+      sortValue: (p) => p.createdAt,
+      render: (p) => formatDate(p.createdAt?.slice(0, 10)),
+    },
+    {
+      key: 'actions',
+      label: '',
+      align: 'right',
+      render: (p) =>
+        canEdit(p) && p.id !== user.userId ? (
+          <Box display="flex" gap={0.5} justifyContent="flex-end" flexWrap="wrap">
+            <Button
+              size="small"
+              startIcon={<Pencil size={14} />}
+              onClick={() => setDialog({ mode: 'edit', person: p })}
+            >
+              Edit
+            </Button>
+            <Button
+              size="small"
+              startIcon={<KeyRound size={14} />}
+              onClick={() => setDialog({ mode: 'password', person: p })}
+            >
+              Password
+            </Button>
+            <Button
+              size="small"
+              color={p.active ? 'error' : 'success'}
+              startIcon={p.active ? <UserX size={14} /> : <UserCheck size={14} />}
+              onClick={() => setToggling(p)}
+            >
+              {p.active ? 'Deactivate' : 'Reactivate'}
+            </Button>
+          </Box>
+        ) : null,
     },
   ];
 
@@ -84,40 +150,88 @@ export default function Users() {
       <PageHeader
         eyebrow="Administration"
         title="People & access"
-        description={isHr ? 'Add employees, managers and HR accounts, set reporting lines and manage access.' : 'Add the people on your team. They sign in with their email and the temporary password you share.'}
-        actions={<Button variant="contained" startIcon={<UserPlus size={16} />} onClick={() => setDialog({ mode: 'create' })}>Add person</Button>}
+        description={
+          isHr
+            ? 'Add employees, managers and HR accounts, set reporting lines and manage access.'
+            : 'Add the people on your team. They sign in with their email and the temporary password you share.'
+        }
+        actions={
+          <Button variant="contained" startIcon={<UserPlus size={16} />} onClick={() => setDialog({ mode: 'create' })}>
+            Add person
+          </Button>
+        }
       />
 
       <SectionCard title="Directory" subtitle="Everyone with an account in this workspace." icon={UsersIcon}>
-        <Box sx={s.toolbar}>
-          <TextField size="small" placeholder="Search name, email, title or department" value={query} onChange={(e) => setQuery(e.target.value)} sx={s.search}
-            InputProps={{ startAdornment: <InputAdornment position="start"><Search size={16} /></InputAdornment> }} />
+        <Box sx={goalStyles.toolbar}>
+          <TextField
+            size="small"
+            placeholder="Search name, email, title or department"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            sx={goalStyles.search}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <Search size={16} />
+                </InputAdornment>
+              ),
+            }}
+          />
         </Box>
         <Box mb={2}>
-          <FilterChips label="Role" value={role} onChange={setRole} options={[
-            { value: 'all', label: `All (${counts.all})` }, { value: 'employee', label: `Employees (${counts.employee})` },
-            { value: 'manager', label: `Managers (${counts.manager})` }, { value: 'hr', label: `HR (${counts.hr})` },
-            ...(counts.inactive ? [{ value: 'inactive', label: `Deactivated (${counts.inactive})` }] : []),
-          ]} />
+          <FilterChips
+            label="Role"
+            value={role}
+            onChange={setRole}
+            options={[
+              { value: 'all', label: `All (${counts.all})` },
+              { value: 'employee', label: `Employees (${counts.employee})` },
+              { value: 'manager', label: `Managers (${counts.manager})` },
+              { value: 'hr', label: `HR (${counts.hr})` },
+              ...(counts.inactive ? [{ value: 'inactive', label: `Deactivated (${counts.inactive})` }] : []),
+            ]}
+          />
         </Box>
         {!isPending && people.length <= 1 ? (
-          <EmptyState icon={UserPlus} title="Add your first team member"
+          <EmptyState
+            icon={UserPlus}
+            title="Add your first team member"
             description="Each person gets their own sign-in. Employees set their goals; you approve them and give feedback."
-            action={<Button variant="contained" startIcon={<UserPlus size={16} />} onClick={() => setDialog({ mode: 'create' })}>Add person</Button>} />
+            action={
+              <Button
+                variant="contained"
+                startIcon={<UserPlus size={16} />}
+                onClick={() => setDialog({ mode: 'create' })}
+              >
+                Add person
+              </Button>
+            }
+          />
         ) : (
-          <ResponsiveTable columns={columns} rows={rows} pageSize={10} defaultSort={{ key: 'name', dir: 'asc' }} emptyText="No one matches these filters." />
+          <ResponsiveTable
+            columns={columns}
+            rows={rows}
+            pageSize={10}
+            defaultSort={{ key: 'name', dir: 'asc' }}
+            emptyText="No one matches these filters."
+          />
         )}
       </SectionCard>
 
-      {dialog && <UserDialog open mode={dialog.mode} person={dialog.person} people={people} onClose={() => setDialog(null)} />}
+      {dialog && (
+        <UserDialog open mode={dialog.mode} person={dialog.person} people={people} onClose={() => setDialog(null)} />
+      )}
       {toggling && (
         <NoteDialog
           open
           onClose={() => setToggling(null)}
           title={toggling.active ? `Deactivate ${toggling.n}?` : `Reactivate ${toggling.n}?`}
-          info={toggling.active
-            ? 'They are signed out immediately and can no longer sign in. Their goals, reviews and history are kept.'
-            : 'They can sign in again with their existing password.'}
+          info={
+            toggling.active
+              ? 'They are signed out immediately and can no longer sign in. Their goals, reviews and history are kept.'
+              : 'They can sign in again with their existing password.'
+          }
           confirmLabel={toggling.active ? 'Deactivate' : 'Reactivate'}
           confirmColor={toggling.active ? 'error' : 'success'}
           onSubmit={async () => {

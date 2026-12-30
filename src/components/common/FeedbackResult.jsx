@@ -1,7 +1,14 @@
 import React, { useId, useLayoutEffect, useRef } from 'react';
 
 export default function FeedbackResult({
-  status, rating, onClose, onRetry, title, message, theme = 'light', inline = false,
+  status,
+  rating,
+  onClose,
+  onRetry,
+  title,
+  message,
+  theme = 'light',
+  inline = false,
 }) {
   const uid = 'result' + useId().replace(/:/g, '') + '-';
   const paint = (key) => 'url(#' + uid + key + ')';
@@ -14,7 +21,9 @@ export default function FeedbackResult({
     const node = dialog.current;
     if (!node || inline || !show) return undefined;
     node.showModal();
-    return () => { if (node.open) node.close(); };
+    return () => {
+      if (node.open) node.close();
+    };
   }, [show, inline]);
 
   if (!show) return null;
@@ -26,25 +35,44 @@ export default function FeedbackResult({
 
   const Panel = inline ? 'section' : 'dialog';
   return (
-    <Panel ref={dialog} className="feedback-result" data-theme={theme}
-      aria-labelledby={uid + 'title'} aria-describedby={uid + 'message'}
-      onCancel={(e) => { e.preventDefault(); act(onClose); }}>
+    <Panel
+      ref={dialog}
+      className="feedback-result"
+      data-theme={theme}
+      aria-labelledby={uid + 'title'}
+      aria-describedby={uid + 'message'}
+      onCancel={(e) => {
+        e.preventDefault();
+        act(onClose);
+      }}
+    >
       <style>{css}</style>
       <div className="fr-body" key={status} data-result={status}>
         {scored && (
           <svg className="fr-stars" viewBox="0 0 360 142" role="img" aria-label={`Your rating: ${rating} out of 5`}>
             <defs>
-              <path id={uid + 'star'} d="M-4-22Q0-30 4-22L10-11L22-9Q31-8 24-1L15.5 7.5L17.5 20Q19 29 11 24L0 18.5L-11 24Q-19 29-17.5 20L-15.5 7.5L-24-1Q-31-8-22-9L-10-11Z" />
+              <path
+                id={uid + 'star'}
+                d="M-4-22Q0-30 4-22L10-11L22-9Q31-8 24-1L15.5 7.5L17.5 20Q19 29 11 24L0 18.5L-11 24Q-19 29-17.5 20L-15.5 7.5L-24-1Q-31-8-22-9L-10-11Z"
+              />
               <linearGradient id={uid + 'gold'} x1=".25" y1=".03" x2=".69" y2="1">
-                <stop stopColor="#fff7a1" /><stop offset=".29" stopColor="#ffdf4b" /><stop offset=".65" stopColor="#ffbd10" /><stop offset="1" stopColor="#ff9216" />
+                <stop stopColor="#fff7a1" />
+                <stop offset=".29" stopColor="#ffdf4b" />
+                <stop offset=".65" stopColor="#ffbd10" />
+                <stop offset="1" stopColor="#ff9216" />
               </linearGradient>
               <linearGradient id={uid + 'gloss'} x2="1" y2="0">
-                <stop stopColor="#fff" stopOpacity="0" /><stop offset=".5" stopColor="#fff" stopOpacity=".94" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
+                <stop stopColor="#fff" stopOpacity="0" />
+                <stop offset=".5" stopColor="#fff" stopOpacity=".94" />
+                <stop offset="1" stopColor="#fff" stopOpacity="0" />
               </linearGradient>
               <radialGradient id={uid + 'shade'}>
-                <stop stopColor="#a8630b" stopOpacity=".21" /><stop offset="1" stopColor="#a8630b" stopOpacity="0" />
+                <stop stopColor="#a8630b" stopOpacity=".21" />
+                <stop offset="1" stopColor="#a8630b" stopOpacity="0" />
               </radialGradient>
-              <clipPath id={uid + 'cut'}><use href={'#' + uid + 'star'} /></clipPath>
+              <clipPath id={uid + 'cut'}>
+                <use href={'#' + uid + 'star'} />
+              </clipPath>
               <path id={uid + 'spark'} d="M0-9Q1-1 8 0Q1 1 0 9Q-1 1-8 0Q-1-1 0-9Z" />
             </defs>
             <g className={ok ? 'fr-reveal' : 'fr-wobble'}>
@@ -52,18 +80,35 @@ export default function FeedbackResult({
                 const lit = i < rating;
                 const distance = Math.abs(2 - i);
                 return (
-                  <g key={i} transform={`translate(${180 + (i - 2) * 65} ${62 + distance * distance * 5})`}
-                    style={{ '--delay': (90 + i * 135) + 'ms', '--shine': (880 + 110 * i) + 'ms' }}>
+                  <g
+                    key={i}
+                    transform={`translate(${180 + (i - 2) * 65} ${62 + distance * distance * 5})`}
+                    style={{ '--delay': 90 + i * 135 + 'ms', '--shine': 880 + 110 * i + 'ms' }}
+                  >
                     <ellipse cy="42" rx="28" ry="5.5" fill={paint('shade')} />
                     <g transform={`rotate(${(i - 2) * 7}) scale(${1.15 - distance * 0.115})`}>
                       <g className={lit ? 'fr-lit' : 'fr-empty'}>
                         <use href={'#' + uid + 'star'} fill={lit ? '#e9850a' : 'var(--line)'} y="3.1" />
-                        <use href={'#' + uid + 'star'} fill={lit ? paint('gold') : 'var(--empty)'}
-                          stroke={lit ? '#ffbe23' : 'var(--line)'} strokeWidth="1" />
+                        <use
+                          href={'#' + uid + 'star'}
+                          fill={lit ? paint('gold') : 'var(--empty)'}
+                          stroke={lit ? '#ffbe23' : 'var(--line)'}
+                          strokeWidth="1"
+                        />
                         {lit && (
                           <>
-                            <path d="M-19-6L-11-7.5Q-8-8-6.5-11L-2-20" stroke="#fffaaf" strokeWidth="3" strokeLinecap="round" fill="none" />
-                            {ok && <g clipPath={paint('cut')}><path className="fr-glint" d="M-4-30H19L4 30H-19Z" fill={paint('gloss')} /></g>}
+                            <path
+                              d="M-19-6L-11-7.5Q-8-8-6.5-11L-2-20"
+                              stroke="#fffaaf"
+                              strokeWidth="3"
+                              strokeLinecap="round"
+                              fill="none"
+                            />
+                            {ok && (
+                              <g clipPath={paint('cut')}>
+                                <path className="fr-glint" d="M-4-30H19L4 30H-19Z" fill={paint('gloss')} />
+                              </g>
+                            )}
                           </>
                         )}
                       </g>
@@ -85,18 +130,42 @@ export default function FeedbackResult({
           <h2 id={uid + 'title'}>
             <svg aria-hidden="true" width="25" height="25" viewBox="0 0 28 28">
               <circle cx="14" cy="14" r="13" fill="var(--accent)" />
-              <path className="fr-pen" d={ok ? 'M8 14L12 18L20 10' : 'M14 7.8V15M14 20V20.2'} stroke="white" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round" pathLength="1" fill="none" />
+              <path
+                className="fr-pen"
+                d={ok ? 'M8 14L12 18L20 10' : 'M14 7.8V15M14 20V20.2'}
+                stroke="white"
+                strokeWidth="2.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                pathLength="1"
+                fill="none"
+              />
             </svg>
             {title ?? (ok ? 'Feedback sent' : 'Feedback not sent')}
           </h2>
-          <p id={uid + 'message'}>{message ?? (ok ? 'Thank you for sharing your feedback.' : 'Please check your connection and try again.')}</p>
+          <p id={uid + 'message'}>
+            {message ?? (ok ? 'Thank you for sharing your feedback.' : 'Please check your connection and try again.')}
+          </p>
         </div>
         <div className="fr-actions">
-          {!ok && onRetry && <button type="button" className="fr-secondary" onClick={() => act(onClose)}>Edit feedback</button>}
+          {!ok && onRetry && (
+            <button type="button" className="fr-secondary" onClick={() => act(onClose)}>
+              Edit feedback
+            </button>
+          )}
           <button type="button" className="fr-primary" onClick={() => act(!ok && onRetry ? onRetry : onClose)}>
             {!ok && onRetry && (
-              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none"
-                stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.1">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2.1"
+              >
                 <path d="M3 4v6h6M3 10a9 9 0 1 1 1 7" />
               </svg>
             )}

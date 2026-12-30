@@ -9,9 +9,28 @@ function buildTypography() {
   return {
     fontFamily: fonts.body,
     htmlFontSize: 16,
-    h1: { ...heading, fontWeight: fontWeights.heavy, fontSize: '1.5rem', lineHeight: 1.2, [up('md')]: { fontSize: '1.85rem' }, [up('xl')]: { fontSize: '2.1rem' } },
-    h2: { ...heading, fontWeight: fontWeights.bold, fontSize: '1.3rem', lineHeight: 1.25, [up('md')]: { fontSize: '1.5rem' } },
-    h3: { ...heading, fontWeight: fontWeights.bold, fontSize: '1.05rem', lineHeight: 1.3, [up('md')]: { fontSize: '1.125rem' } },
+    h1: {
+      ...heading,
+      fontWeight: fontWeights.heavy,
+      fontSize: '1.5rem',
+      lineHeight: 1.2,
+      [up('md')]: { fontSize: '1.85rem' },
+      [up('xl')]: { fontSize: '2.1rem' },
+    },
+    h2: {
+      ...heading,
+      fontWeight: fontWeights.bold,
+      fontSize: '1.3rem',
+      lineHeight: 1.25,
+      [up('md')]: { fontSize: '1.5rem' },
+    },
+    h3: {
+      ...heading,
+      fontWeight: fontWeights.bold,
+      fontSize: '1.05rem',
+      lineHeight: 1.3,
+      [up('md')]: { fontSize: '1.125rem' },
+    },
     h4: { ...heading, fontWeight: fontWeights.bold, fontSize: '0.98rem', lineHeight: 1.35 },
     h5: { ...heading, fontWeight: fontWeights.semibold, fontSize: '0.92rem' },
     h6: { ...heading, fontWeight: fontWeights.semibold, fontSize: '0.875rem' },
@@ -23,8 +42,24 @@ function buildTypography() {
     overline: { fontSize: '0.68rem', fontWeight: fontWeights.bold, letterSpacing: '0.12em', lineHeight: 1.6 },
     button: { textTransform: 'none', fontWeight: fontWeights.semibold, letterSpacing: 0 },
     // Custom variants
-    display: { ...heading, fontWeight: fontWeights.heavy, fontSize: '2rem', lineHeight: 1.08, letterSpacing: '-0.035em', [up('sm')]: { fontSize: '2.4rem' }, [up('xl')]: { fontSize: '3.1rem' } },
-    kpi: { ...heading, fontWeight: fontWeights.heavy, fontSize: '1.35rem', lineHeight: 1.15, letterSpacing: '-0.03em', [up('md')]: { fontSize: '1.5rem' }, [up('xl')]: { fontSize: '1.65rem' } },
+    display: {
+      ...heading,
+      fontWeight: fontWeights.heavy,
+      fontSize: '2rem',
+      lineHeight: 1.08,
+      letterSpacing: '-0.035em',
+      [up('sm')]: { fontSize: '2.4rem' },
+      [up('xl')]: { fontSize: '3.1rem' },
+    },
+    kpi: {
+      ...heading,
+      fontWeight: fontWeights.heavy,
+      fontSize: '1.35rem',
+      lineHeight: 1.15,
+      letterSpacing: '-0.03em',
+      [up('md')]: { fontSize: '1.5rem' },
+      [up('xl')]: { fontSize: '1.65rem' },
+    },
     mono: { fontFamily: fonts.mono, fontSize: '0.8rem' },
   };
 }
@@ -41,7 +76,13 @@ export function createAppTheme(mode = 'light') {
     typography: buildTypography(),
     shape: { borderRadius: radius.md },
     // sx multiplies numeric borderRadius by shape.borderRadius, so sx-facing radii are px strings.
-    tokens: { radius: Object.fromEntries(Object.entries(radius).map(([k, v]) => [k, `${v}px`])), motion, fonts, fontWeights, mediaQueries },
+    tokens: {
+      radius: Object.fromEntries(Object.entries(radius).map(([k, v]) => [k, `${v}px`])),
+      motion,
+      fonts,
+      fontWeights,
+      mediaQueries,
+    },
   });
 
   theme.components = {
@@ -62,8 +103,8 @@ export function createAppTheme(mode = 'light') {
         '*::-webkit-scrollbar': { width: 8, height: 8 },
         '*::-webkit-scrollbar-thumb': { backgroundColor: p.surface.borderStrong, borderRadius: radius.pill },
         '*::-webkit-scrollbar-track': { backgroundColor: 'transparent' },
-        'a': { color: 'inherit', textDecoration: 'none' },
-        'img': { maxWidth: '100%' },
+        a: { color: 'inherit', textDecoration: 'none' },
+        img: { maxWidth: '100%' },
         '@media (prefers-reduced-motion: reduce)': {
           '*, *::before, *::after': { animationDuration: '0.01ms !important', transitionDuration: '0.01ms !important' },
         },
@@ -129,7 +170,13 @@ export function createAppTheme(mode = 'light') {
     MuiTooltip: {
       defaultProps: { arrow: true },
       styleOverrides: {
-        tooltip: { backgroundColor: p.tooltip.bg, color: p.tooltip.text, fontSize: '0.75rem', borderRadius: radius.sm, padding: '6px 10px' },
+        tooltip: {
+          backgroundColor: p.tooltip.bg,
+          color: p.tooltip.text,
+          fontSize: '0.75rem',
+          borderRadius: radius.sm,
+          padding: '6px 10px',
+        },
         arrow: { color: p.tooltip.bg },
       },
     },
@@ -141,10 +188,14 @@ export function createAppTheme(mode = 'light') {
     },
     MuiDialogTitle: { styleOverrides: { root: { fontFamily: fonts.heading, fontWeight: fontWeights.bold } } },
     MuiMenu: {
-      styleOverrides: { paper: { borderRadius: radius.md, border: `1px solid ${p.surface.border}`, boxShadow: p.shadow.lg } },
+      styleOverrides: {
+        paper: { borderRadius: radius.md, border: `1px solid ${p.surface.border}`, boxShadow: p.shadow.lg },
+      },
     },
     MuiPopover: {
-      styleOverrides: { paper: { borderRadius: radius.lg, border: `1px solid ${p.surface.border}`, boxShadow: p.shadow.lg } },
+      styleOverrides: {
+        paper: { borderRadius: radius.lg, border: `1px solid ${p.surface.border}`, boxShadow: p.shadow.lg },
+      },
     },
     MuiMenuItem: {
       styleOverrides: { root: { fontSize: '0.86rem', borderRadius: radius.sm, marginInline: 6, minHeight: 38 } },
@@ -152,20 +203,34 @@ export function createAppTheme(mode = 'light') {
     MuiTableCell: {
       styleOverrides: {
         root: { borderColor: p.surface.border, fontSize: '0.84rem', paddingBlock: 14 },
-        head: { fontSize: '0.7rem', fontWeight: fontWeights.bold, letterSpacing: '0.08em', textTransform: 'uppercase', color: p.text.secondary, backgroundColor: p.surface.subtle },
+        head: {
+          fontSize: '0.7rem',
+          fontWeight: fontWeights.bold,
+          letterSpacing: '0.08em',
+          textTransform: 'uppercase',
+          color: p.text.secondary,
+          backgroundColor: p.surface.subtle,
+        },
       },
     },
     MuiTableRow: {
-      styleOverrides: { root: { transition: `background-color ${motion.fast}`, '&:hover': { backgroundColor: p.surface.subtle } } },
+      styleOverrides: {
+        root: { transition: `background-color ${motion.fast}`, '&:hover': { backgroundColor: p.surface.subtle } },
+      },
     },
     MuiTab: {
-      styleOverrides: { root: { textTransform: 'none', fontWeight: fontWeights.semibold, minHeight: 44, fontSize: '0.86rem' } },
+      styleOverrides: {
+        root: { textTransform: 'none', fontWeight: fontWeights.semibold, minHeight: 44, fontSize: '0.86rem' },
+      },
     },
     MuiTabs: {
       styleOverrides: { indicator: { height: 3, borderRadius: radius.pill, background: p.brand.gradient } },
     },
     MuiLinearProgress: {
-      styleOverrides: { root: { borderRadius: radius.pill, backgroundColor: p.surface.muted }, bar: { borderRadius: radius.pill } },
+      styleOverrides: {
+        root: { borderRadius: radius.pill, backgroundColor: p.surface.muted },
+        bar: { borderRadius: radius.pill },
+      },
     },
     MuiAlert: {
       styleOverrides: { root: { borderRadius: radius.md, fontSize: '0.85rem', alignItems: 'center' } },

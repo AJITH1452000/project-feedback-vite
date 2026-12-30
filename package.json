@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint src",
+    "format": "prettier --write \"src/**/*.{js,jsx,json,css}\" vite.config.js eslint.config.js",
     "prepare": "husky"
   },
   "dependencies": {
@@ -18,6 +19,7 @@
     "@mui/material": "^7.3.5",
     "@mui/x-charts": "^8.20.0",
     "@tanstack/react-query": "^5.107.1",
+    "axios": "^1.23.0",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -31,6 +33,7 @@
     "eslint-plugin-react": "^7.37.5",
     "globals": "^17.15.1",
     "husky": "^9.1.7",
+    "prettier": "^3.10.3",
     "vite": "^6.0.5"
   }
 }

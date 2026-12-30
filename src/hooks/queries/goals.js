@@ -69,6 +69,7 @@ export function useGoalPlanAction() {
   const update = useUpdateWorkspace();
   return useMutation({
     mutationFn: ({ u, period, action, payload }) => api.goalPlanAction(u, period, action, payload, user),
-    onSuccess: ({ plan, goals }) => update((ws) => ({ ...ws, goalPlans: upsert(ws.goalPlans, plan), goals: mergeGoals(ws.goals, goals) })),
+    onSuccess: ({ plan, goals }) =>
+      update((ws) => ({ ...ws, goalPlans: upsert(ws.goalPlans, plan), goals: mergeGoals(ws.goals, goals) })),
   });
 }

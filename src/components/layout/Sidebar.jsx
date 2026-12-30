@@ -17,13 +17,21 @@ function SidebarContent({ onNavigate, onClose }) {
   return (
     <Box sx={sidebar.inner}>
       <Box sx={sidebar.brand}>
-        <Box sx={sidebar.brandMark}><Sparkles size={20} /></Box>
+        <Box sx={sidebar.brandMark}>
+          <Sparkles size={20} />
+        </Box>
         <Box>
-          <Typography variant="h3" sx={sidebar.brandName}>ProFeed</Typography>
-          <Typography variant="caption" sx={sidebar.brandTag}>Project feedback system</Typography>
+          <Typography variant="h3" sx={sidebar.brandName}>
+            ProFeed
+          </Typography>
+          <Typography variant="caption" sx={sidebar.brandTag}>
+            Project feedback system
+          </Typography>
         </Box>
         {onClose && (
-          <IconButton onClick={onClose} sx={sidebar.closeBtn} aria-label="Close navigation"><X size={18} /></IconButton>
+          <IconButton onClick={onClose} sx={sidebar.closeBtn} aria-label="Close navigation">
+            <X size={18} />
+          </IconButton>
         )}
       </Box>
 
@@ -31,11 +39,15 @@ function SidebarContent({ onNavigate, onClose }) {
         <Box component="nav" aria-label="Main navigation">
           {sections.map((section) => (
             <Box key={section.label}>
-              <Typography variant="overline" component="div" sx={sidebar.sectionLabel}>{section.label}</Typography>
+              <Typography variant="overline" component="div" sx={sidebar.sectionLabel}>
+                {section.label}
+              </Typography>
               <Box sx={sidebar.navList}>
                 {section.items.map(({ to, label, icon: Icon }) => (
                   <Box component={NavLink} key={to} to={to} sx={sidebar.navItem} onClick={onNavigate}>
-                    <Box component="span" className="nav-icon" sx={sidebar.navIcon}><Icon size={18} /></Box>
+                    <Box component="span" className="nav-icon" sx={sidebar.navIcon}>
+                      <Icon size={18} />
+                    </Box>
                     <span>{label}</span>
                   </Box>
                 ))}
@@ -46,20 +58,33 @@ function SidebarContent({ onNavigate, onClose }) {
 
         <Box sx={sidebar.bottom}>
           <Box sx={sidebar.promo}>
-            <Box sx={sidebar.promoIcon}><Sparkles size={16} /></Box>
+            <Box sx={sidebar.promoIcon}>
+              <Sparkles size={16} />
+            </Box>
             <Typography variant="subtitle2">Feedback that moves you forward</Typography>
             <Typography variant="caption" component="p" sx={sidebar.promoText}>
-              {isManager ? 'Turn team insights into better delivery outcomes.' : 'Track your growth across every project.'}
+              {isManager
+                ? 'Turn team insights into better delivery outcomes.'
+                : 'Track your growth across every project.'}
             </Typography>
-            <Box component={NavLink} to={isManager ? '/reports' : homePathFor(user)} sx={sidebar.promoLink} onClick={onNavigate}>
+            <Box
+              component={NavLink}
+              to={isManager ? '/reports' : homePathFor(user)}
+              sx={sidebar.promoLink}
+              onClick={onNavigate}
+            >
               Explore insights <ArrowUpRight size={14} />
             </Box>
           </Box>
           <Box sx={sidebar.status}>
             <Box sx={sidebar.statusDot} />
             <Box>
-              <Typography variant="caption" component="div" sx={sidebar.statusTitle}>Feedback hub active</Typography>
-              <Typography variant="caption" component="div" sx={sidebar.statusSub}>{projects.length} projects • live ratings</Typography>
+              <Typography variant="caption" component="div" sx={sidebar.statusTitle}>
+                Feedback hub active
+              </Typography>
+              <Typography variant="caption" component="div" sx={sidebar.statusSub}>
+                {projects.length} projects • live ratings
+              </Typography>
             </Box>
           </Box>
         </Box>
@@ -77,7 +102,13 @@ export default function Sidebar({ mobileOpen, onClose, isDesktop }) {
     );
   }
   return (
-    <Drawer variant="temporary" open={mobileOpen} onClose={onClose} ModalProps={{ keepMounted: true }} PaperProps={{ sx: sidebar.drawerPaper }}>
+    <Drawer
+      variant="temporary"
+      open={mobileOpen}
+      onClose={onClose}
+      ModalProps={{ keepMounted: true }}
+      PaperProps={{ sx: sidebar.drawerPaper }}
+    >
       <SidebarContent onNavigate={onClose} onClose={onClose} />
     </Drawer>
   );

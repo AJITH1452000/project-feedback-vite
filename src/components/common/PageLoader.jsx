@@ -7,10 +7,6 @@ export default function PageLoader({ fullScreen = false, label = 'Loading worksp
   const cleanLabel = typeof label === 'string' ? label.replace(/[.…]+$/, '') : label;
 
   return (
-    <RatingLoader
-      label={cleanLabel}
-      theme={theme.palette.mode === 'dark' ? 'dark' : 'light'}
-      section={!fullScreen}
-    />
+    <RatingLoader label={cleanLabel} theme={theme.palette.mode === 'dark' ? 'dark' : 'light'} section={!fullScreen} />
   );
 }

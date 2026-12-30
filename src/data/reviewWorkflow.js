@@ -39,7 +39,11 @@ async function fetchRemote() {
     const data = await res.json();
     if (!Array.isArray(data)) return [];
     // Keep local cache mirrored so UI renders instantly on reload.
-    try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* ignore */ }
+    try {
+      localStorage.setItem(KEY, JSON.stringify(data));
+    } catch {
+      /* ignore */
+    }
     return data;
   } catch {
     return readLocal();
@@ -76,9 +80,9 @@ export function createReviewWorkflow(input) {
 }
 
 export function updateReviewWorkflow(id, patch) {
-  const next = readLocal().map((item) => (
-    item.id === id ? { ...item, ...patch, updatedAt: new Date().toISOString() } : item
-  ));
+  const next = readLocal().map((item) =>
+    item.id === id ? { ...item, ...patch, updatedAt: new Date().toISOString() } : item,
+  );
   writeLocal(next);
 
   if (USE_DEV_SYNC) {
@@ -108,7 +112,9 @@ export function useReviewWorkflows() {
 
   useEffect(() => {
     let active = true;
-    const syncLocal = () => { if (active) setItems(readLocal()); };
+    const syncLocal = () => {
+      if (active) setItems(readLocal());
+    };
     const syncRemote = async () => {
       const data = await fetchRemote();
       if (active) setItems(data);
