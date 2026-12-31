@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography';
 import {
   ArrowRight,
   BellRing,
+  CheckCircle2,
   Clock,
   Download,
   FolderKanban,
@@ -14,8 +15,7 @@ import {
   MessageSquareText,
   PieChart,
   Plus,
-  Star,
-  Target,
+  UserCheck,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -33,7 +33,6 @@ import {
   findUser,
   formatDate,
   pendingAssignments,
-  projectStats,
   ratingDistribution,
   reviewAvg,
   totalAssignments,
@@ -54,26 +53,23 @@ export default function Dashboard() {
     () => pendingAssignments(projects, users, reviews).sort((a, b) => daysUntil(a.project.e) - daysUntil(b.project.e)),
     [projects, users, reviews],
   );
+  const total = totalAssignments(projects);
+  const completedCount = Math.max(0, total - pending.length);
+  const assignedEmployeeCount = useMemo(() => {
+    const ids = new Set();
+    projects.forEach((p) => (Array.isArray(p.t) ? p.t : []).forEach((id) => ids.add(String(id))));
+    return ids.size;
+  }, [projects]);
+  const clientCount = useMemo(
+    () => new Set(projects.map((project) => project.c).filter(Boolean)).size,
+    [projects],
+  );
   const overallAvg = reviews.length ? avg(reviews.map(reviewAvg)) : 0;
-  const coverage = totalAssignments(projects)
-    ? Math.round(((totalAssignments(projects) - pending.length) / totalAssignments(projects)) * 100)
-    : 0;
+  const coverage = total ? Math.round((completedCount / total) * 100) : 0;
   const distribution = useMemo(() => ratingDistribution(reviews), [reviews]);
   const recent = useMemo(
     () => [...reviews].sort((a, b) => b.d.localeCompare(a.d) || b.id - a.id).slice(0, 3),
     [reviews],
-  );
-  const priority = useMemo(
-    () =>
-      projects
-        .map((p) => ({ ...p, stats: projectStats(p, reviews) }))
-        .sort(
-          (a, b) =>
-            ({ High: 0, Medium: 1, Low: 2 })[a.pr] - { High: 0, Medium: 1, Low: 2 }[b.pr] ||
-            daysUntil(a.e) - daysUntil(b.e),
-        )
-        .slice(0, 3),
-    [projects, reviews],
   );
 
   const gettingStarted = !projects.length;
@@ -142,31 +138,48 @@ export default function Dashboard() {
       </Box>
 
       <Box sx={page.stack}>
-        <Box sx={grid.kpis}>
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: {
+              xs: '1fr',
+              sm: 'repeat(2, minmax(0, 1fr))',
+              md: 'repeat(3, minmax(0, 1fr))',
+              lg: 'repeat(5, minmax(0, 1fr))',
+            },
+            gap: { xs: 1.5, md: 2 },
+          }}
+        >
           <StatCard
             label="Active projects"
             value={projects.length}
             icon={FolderKanban}
             tone="primary"
-            footer={`Across ${new Set(projects.map((project) => project.c)).size} client${new Set(projects.map((project) => project.c)).size === 1 ? '' : 's'}`}
+            footer={`Across ${clientCount} client${clientCount === 1 ? '' : 's'}`}
+          />
+          <StatCard
+            label="Employees"
+            value={users.length}
+            icon={Users}
+            tone="secondary"
+            footer="Total team members"
           />
           <StatCard
             label="Assigned employees"
-            value={users.length}
-            icon={Users}
+            value={assignedEmployeeCount}
+            icon={UserCheck}
             tone="info"
-            footer="All project roles"
+            footer="On active projects"
           />
           <StatCard
-            label="Avg. employee rating"
-            value={f1(overallAvg)}
-            scale="/ 5"
-            icon={Star}
+            label="Completed reviews"
+            value={completedCount}
+            icon={CheckCircle2}
             tone="success"
-            footer={`From ${reviews.length} reviews`}
+            footer={`${coverage}% of ${total} assignments`}
           />
           <StatCard
-            label="Ratings due"
+            label="Pending reviews"
             value={pending.length}
             icon={Clock}
             tone="warning"
@@ -175,120 +188,65 @@ export default function Dashboard() {
           />
         </Box>
 
-        <Box sx={grid.two}>
-          <SectionCard
-            fill
-            title="Priority projects"
-            subtitle="Highest priority, nearest deadline."
-            icon={Target}
-            action={
-              <Pill tone="primary" dot>
-                Top {priority.length}
-              </Pill>
-            }
-            footer={
-              <>
-                <Button size="small" startIcon={<FolderPlus size={14} />} onClick={() => navigate('/projects?new=1')}>
-                  New project
-                </Button>
-                <Button size="small" endIcon={<ArrowRight size={14} />} onClick={() => navigate('/projects')}>
-                  All {projects.length} projects
-                </Button>
-              </>
-            }
-          >
-            {!priority.length && (
-              <EmptyState
-                icon={FolderKanban}
-                title="No projects yet"
-                description="Create a project and assign team members to start rating their work."
-              />
-            )}
-            {priority.map((p) => {
-              const days = daysUntil(p.e);
+        <SectionCard
+          fill
+          title="Needs attention"
+          subtitle="Most urgent unrated assignments."
+          icon={BellRing}
+          action={
+            <Pill tone={pending.length ? 'warning' : 'success'} dot>
+              {pending.length ? `${pending.length} pending` : 'All clear'}
+            </Pill>
+          }
+          footer={
+            <>
+              <Typography variant="caption" color="text.secondary">
+                Showing {Math.min(3, pending.length)} of {pending.length}
+              </Typography>
+              <Button
+                size="small"
+                startIcon={<BellRing size={14} />}
+                disabled={!pending.length}
+                onClick={() => notify('Review reminders sent to project managers & leads.')}
+              >
+                Send reminders
+              </Button>
+            </>
+          }
+        >
+          {pending.length ? (
+            pending.slice(0, 3).map((item) => {
+              const days = daysUntil(item.project.e);
+              const tone = days < 0 ? 'error' : days < 30 ? 'warning' : 'info';
               return (
-                <Box key={p.id} sx={[card.listItem, dashboardStyles.row]}>
-                  <UserAvatar name={p.n} size={34} />
+                <Box key={item.id} sx={[card.listItem, dashboardStyles.row]}>
+                  <UserAvatar name={item.member.n} size={34} />
                   <Box sx={dashboardStyles.itemBody}>
                     <Typography variant="subtitle2" sx={dashboardStyles.itemTitle}>
-                      {p.n}
+                      {item.member.n}
                     </Typography>
                     <Typography variant="caption" sx={dashboardStyles.itemSub}>
-                      {p.c} ·{' '}
-                      <Box
-                        component="span"
-                        sx={days < 30 ? dashboardStyles.status(days < 0 ? 'error' : 'warning') : undefined}
-                      >
-                        {days >= 0 ? `${days}d left` : `ended ${-days}d ago`}
+                      {item.project.n} ·{' '}
+                      <Box component="span" sx={dashboardStyles.status(tone)}>
+                        {days < 0 ? 'overdue' : days < 30 ? `due in ${days}d` : 'checkpoint due'}
                       </Box>
                     </Typography>
                   </Box>
-                  {p.stats.avg ? <ScoreBadge value={p.stats.avg} /> : <Pill tone="warning">Due</Pill>}
+                  <Button
+                    size="small"
+                    sx={dashboardStyles.rateBtn}
+                    variant={tone === 'info' ? 'outlined' : 'contained'}
+                    onClick={() => rate(item.member.id, item.project.id)}
+                  >
+                    Give feedback
+                  </Button>
                 </Box>
               );
-            })}
-          </SectionCard>
-
-          <SectionCard
-            fill
-            title="Needs attention"
-            subtitle="Most urgent unrated assignments."
-            icon={BellRing}
-            action={
-              <Pill tone={pending.length ? 'warning' : 'success'} dot>
-                {pending.length ? `${pending.length} pending` : 'All clear'}
-              </Pill>
-            }
-            footer={
-              <>
-                <Typography variant="caption" color="text.secondary">
-                  Showing {Math.min(3, pending.length)} of {pending.length}
-                </Typography>
-                <Button
-                  size="small"
-                  startIcon={<BellRing size={14} />}
-                  disabled={!pending.length}
-                  onClick={() => notify('Review reminders sent to project managers & leads.')}
-                >
-                  Send reminders
-                </Button>
-              </>
-            }
-          >
-            {pending.length ? (
-              pending.slice(0, 3).map((item) => {
-                const days = daysUntil(item.project.e);
-                const tone = days < 0 ? 'error' : days < 30 ? 'warning' : 'info';
-                return (
-                  <Box key={item.id} sx={[card.listItem, dashboardStyles.row]}>
-                    <UserAvatar name={item.member.n} size={34} />
-                    <Box sx={dashboardStyles.itemBody}>
-                      <Typography variant="subtitle2" sx={dashboardStyles.itemTitle}>
-                        {item.member.n}
-                      </Typography>
-                      <Typography variant="caption" sx={dashboardStyles.itemSub}>
-                        {item.project.n} ·{' '}
-                        <Box component="span" sx={dashboardStyles.status(tone)}>
-                          {days < 0 ? 'overdue' : days < 30 ? `due in ${days}d` : 'checkpoint due'}
-                        </Box>
-                      </Typography>
-                    </Box>
-                    <Button
-                      size="small"
-                      sx={dashboardStyles.rateBtn}
-                      variant={tone === 'info' ? 'outlined' : 'contained'}
-                      onClick={() => rate(item.member.id, item.project.id)}
-                    >
-                      Give feedback
-                    </Button>
-                  </Box>
-                );
-              })
-            ) : (
-              <EmptyState title="Nothing pending" description="All assignments have at least one rating." />
-            )}
-          </SectionCard>
-        </Box>
+            })
+          ) : (
+            <EmptyState title="Nothing pending" description="All assignments have at least one rating." />
+          )}
+        </SectionCard>
 
         <Box sx={grid.two}>
           <SectionCard

@@ -7,6 +7,7 @@ import { ArrowUpRight, Sparkles, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useData } from '../../context/DataContext.jsx';
 import { homePathFor, navFor } from '../../config/navigation.js';
+import meritflowIcon from '../../assets/meritflow-icon.svg';
 import { shell, sidebar } from '../../styles/layout.js';
 
 function SidebarContent({ onNavigate, onClose }) {
@@ -17,15 +18,18 @@ function SidebarContent({ onNavigate, onClose }) {
   return (
     <Box sx={sidebar.inner}>
       <Box sx={sidebar.brand}>
-        <Box sx={sidebar.brandMark}>
-          <Sparkles size={20} />
-        </Box>
+        <Box
+          component="img"
+          src={meritflowIcon}
+          alt="MeritFlow"
+          sx={{ width: 40, height: 36, flexShrink: 0, display: 'block' }}
+        />
         <Box>
           <Typography variant="h3" sx={sidebar.brandName}>
-            ProFeed
+            MeritFlow
           </Typography>
           <Typography variant="caption" sx={sidebar.brandTag}>
-            Project feedback system
+            Employee Feedback System
           </Typography>
         </Box>
         {onClose && (

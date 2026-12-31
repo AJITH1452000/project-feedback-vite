@@ -33,6 +33,7 @@ import {
   LayoutGrid,
   List,
   MoreHorizontal,
+  Pencil,
   Search,
   Star,
   Tag,
@@ -72,6 +73,7 @@ export default function Projects() {
   const [expandedId, setExpandedId] = useState(null);
   const [teamProjectId, setTeamProjectId] = useState(null);
   const [createOpen, setCreateOpen] = useState(params.get('new') === '1');
+  const [editProject, setEditProject] = useState(null);
   const [memberProject, setMemberProject] = useState(null);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
   const [assignedRole, setAssignedRole] = useState('MEMBER');
@@ -151,11 +153,6 @@ export default function Projects() {
         eyebrow="Delivery portfolio"
         title="Projects & delivery teams"
         description="Staff allocations, timeline health and review coverage for every client engagement."
-        actions={
-          <Button variant="contained" startIcon={<FolderPlus size={16} />} onClick={() => setCreateOpen(true)}>
-            New project
-          </Button>
-        }
       />
 
       <Box sx={projectStyles.toolbar}>
@@ -165,7 +162,12 @@ export default function Projects() {
           value={priority}
           onChange={setPriority}
         />
-        <Box display="flex" alignItems="center" gap={1.5} sx={{ width: { xs: '100%', md: 'auto' } }}>
+        <Box
+          display="flex"
+          alignItems="center"
+          gap={1.5}
+          sx={{ width: { xs: '100%', md: 'auto' }, flexWrap: { xs: 'wrap', sm: 'nowrap' } }}
+        >
           <TextField
             size="small"
             placeholder="Search project, client or member"
@@ -202,6 +204,14 @@ export default function Projects() {
               </ToggleButton>
             </Tooltip>
           </ToggleButtonGroup>
+          <Button
+            variant="contained"
+            startIcon={<FolderPlus size={16} />}
+            onClick={() => setCreateOpen(true)}
+            sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
+          >
+            New project
+          </Button>
         </Box>
       </Box>
 
@@ -236,7 +246,7 @@ export default function Projects() {
                       <Activity size={15} /> Progress
                     </Box>
                   </TableCell>
-                  <TableCell sx={projectStyles.headCell} align="right" width={92}>
+                  <TableCell sx={projectStyles.headCell} align="right" width={124}>
                     Actions
                   </TableCell>
                 </TableRow>
@@ -345,6 +355,15 @@ export default function Projects() {
 
                         <TableCell sx={projectStyles.cell} align="right" onClick={(e) => e.stopPropagation()}>
                           <Box display="inline-flex" alignItems="center" gap={0.5}>
+                            <Tooltip title="Edit project">
+                              <IconButton
+                                size="small"
+                                aria-label={`Edit ${p.n}`}
+                                onClick={() => setEditProject(p)}
+                              >
+                                <Pencil size={15} />
+                              </IconButton>
+                            </Tooltip>
                             <Tooltip title="Add member">
                               <IconButton
                                 size="small"
@@ -468,19 +487,25 @@ export default function Projects() {
               return (
                 <Box key={p.id} component="article" sx={projectStyles.card} onClick={() => setTeamProjectId(p.id)}>
                   <Box sx={projectStyles.cardHead}>
-                    <Box display="flex" gap={1.5} minWidth={0} flex={1}>
+                    <Box display="flex" alignItems="center" gap={1.5} minWidth={0} flex={1}>
                       <Box sx={projectStyles.monogram(index)}>{initials(p.n)}</Box>
                       <Box minWidth={0} flex={1}>
                         <Typography variant="h4" sx={text.ellipsis}>
                           {p.n}
                         </Typography>
-                        <Box sx={projectStyles.cardChips}>
-                          <Pill tone={toneForPriority(p.pr)}>{p.pr}</Pill>
-                          {stats.avg ? <ScoreBadge value={stats.avg} /> : <Pill tone="warning">No ratings</Pill>}
-                        </Box>
+                        {stats.avg ? (
+                          <Box sx={projectStyles.cardChips}>
+                            <ScoreBadge value={stats.avg} />
+                          </Box>
+                        ) : null}
                       </Box>
                     </Box>
                     <Box sx={projectStyles.cardActions} onClick={(e) => e.stopPropagation()}>
+                      <Tooltip title="Edit project">
+                        <IconButton size="small" aria-label={`Edit ${p.n}`} onClick={() => setEditProject(p)}>
+                          <Pencil size={15} />
+                        </IconButton>
+                      </Tooltip>
                       <Tooltip title="Add member">
                         <IconButton size="small" aria-label={`Add member to ${p.n}`} onClick={() => openAddMember(p)}>
                           <UserPlus size={16} />
@@ -599,6 +624,12 @@ export default function Projects() {
         }}
       />
 
+      <ProjectDialog
+        open={Boolean(editProject)}
+        project={editProject}
+        onClose={() => setEditProject(null)}
+      />
+
       <Dialog open={Boolean(teamProject)} onClose={() => setTeamProjectId(null)} fullWidth maxWidth="sm">
         {teamProject &&
           (() => {
@@ -614,15 +645,26 @@ export default function Projects() {
                       {teamProject.c} · {formatDate(teamProject.s)} → {formatDate(teamProject.e)}
                     </Typography>
                   </Box>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={<UserPlus size={14} />}
-                    onClick={() => openAddMember(teamProject)}
-                    sx={{ flexShrink: 0, textTransform: 'none' }}
-                  >
-                    Add member
-                  </Button>
+                  <Box display="flex" alignItems="center" gap={1} flexShrink={0}>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<Pencil size={14} />}
+                      onClick={() => setEditProject(teamProject)}
+                      sx={{ flexShrink: 0, textTransform: 'none' }}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<UserPlus size={14} />}
+                      onClick={() => openAddMember(teamProject)}
+                      sx={{ flexShrink: 0, textTransform: 'none' }}
+                    >
+                      Add member
+                    </Button>
+                  </Box>
                 </DialogTitle>
                 <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
                   {teamProject.t.length ? (

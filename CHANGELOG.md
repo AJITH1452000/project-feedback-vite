@@ -1,5 +1,22 @@
 # Changelog
 
+## [Unreleased] — 2026-12-31
+
+### Added
+
+- **Projects Edit (`/projects`)**: Added `useUpdateProject` mutation (`PUT /api/v1/projects/{project_id}`), edit mode in `ProjectDialog`, and edit buttons on grid cards, table rows, and the team dialog.
+- **MeritFlow Brand Assets**: Added scalable `src/assets/meritflow-icon.svg` and `src/assets/meritflow-logo.svg`.
+
+### Changed
+
+- **Login (`/login`)**: Redesigned into a seamless frosted split-screen layout with animated 3D feedback bubbles, golden light-yellow stars, carousel, left-side logo, 5-star loading state, and teal success check.
+- **Sidebar & Dashboard**: Updated sidebar header to **MeritFlow**; updated dashboard KPIs to 5 cards (`Active projects`, `Employees`, `Assigned employees`, `Completed reviews`, `Pending reviews`).
+- **Project Cards**: Vertically centered project titles beside monogram icons.
+
+### Removed
+
+- Removed **Priority projects** section from the dashboard, **Performance & Growth** pill from login, priority/`No ratings` pills from project cards, and footer live/offline status indicator.
+
 ## [Unreleased] — 2026-12-30
 
 ### Added

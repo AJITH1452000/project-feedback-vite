@@ -8,26 +8,16 @@ import { Inbox, Star } from 'lucide-react';
 import { avatar, card, empty, filterChips, kpi, pageHeader, pill, pillDot, score } from '../../styles/common.js';
 import { f1, initials } from '../../data/selectors.js';
 
-export function PageHeader({ eyebrow, title, description, actions }) {
+export function PageHeader({ title: _title, actions }) {
+  if (!actions) return null;
   return (
     <Box sx={pageHeader.root}>
       <Box minWidth={0}>
-        {eyebrow && (
-          <Typography variant="overline" sx={pageHeader.eyebrow}>
-            <Box component="span" sx={pageHeader.eyebrowDot} />
-            {eyebrow}
-          </Typography>
-        )}
-        <Typography variant="h1" sx={pageHeader.title}>
-          {title}
-        </Typography>
-        {description && (
-          <Typography variant="body1" sx={pageHeader.description}>
-            {description}
-          </Typography>
-        )}
+        {/* <Typography variant="h1" sx={pageHeader.title}>
+          {_title}
+        </Typography> */}
       </Box>
-      {actions && <Box sx={pageHeader.actions}>{actions}</Box>}
+      <Box sx={pageHeader.actions}>{actions}</Box>
     </Box>
   );
 }

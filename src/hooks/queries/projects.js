@@ -8,6 +8,39 @@ import * as api from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { queryKeys, useUpdateWorkspace } from './workspace.js';
 
+/** Update project details. Variables: { projectId, ...fields }. */
+export function useUpdateProject() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const update = useUpdateWorkspace();
+
+  return useMutation({
+    mutationFn: ({ projectId, ...body }) => api.updateProject(projectId, body),
+    onMutate: async ({ projectId, ...changes }) => {
+      const key = queryKeys.workspace(user);
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData(key);
+      update((ws) => ({
+        ...ws,
+        projects: ws.projects.map((p) => (p.id === projectId ? { ...p, ...changes } : p)),
+      }));
+      return { previous, key };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.previous) queryClient.setQueryData(ctx.key, ctx.previous);
+    },
+    onSuccess: (updated, { projectId }) => {
+      update((ws) => ({
+        ...ws,
+        projects: ws.projects.map((p) => (p.id === projectId ? { ...p, ...updated, t: p.t, members: p.members } : p)),
+      }));
+    },
+    onSettled: (_data, _err, _vars, ctx) => {
+      queryClient.invalidateQueries({ queryKey: ctx?.key || queryKeys.workspace(user) });
+    },
+  });
+}
+
 /** Add a member to a project. Variables: { projectId, employeeId, assignedRole, startDate, endDate }. */
 export function useAddProjectMember() {
   const { user } = useAuth();

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 100" width="430" height="100" fill="none" role="img" aria-label="MeritFlow">
+  <defs>
+    <!-- Continuous wordmark gradient -->
+    <linearGradient id="mf-word-grad" x1="114" y1="50" x2="418" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#844AF7" />
+      <stop offset="35%" stop-color="#574BE8" />
+      <stop offset="65%" stop-color="#347AE4" />
+      <stop offset="100%" stop-color="#00B49E" />
+    </linearGradient>
+
+    <linearGradient id="mf-left-grad" x1="10" y1="90" x2="54" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7B35FF" />
+      <stop offset="55%" stop-color="#6B42F5" />
+      <stop offset="100%" stop-color="#5B4DF0" />
+    </linearGradient>
+
+    <linearGradient id="mf-ribbon-grad" x1="34" y1="74" x2="90" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1D7AF3" />
+      <stop offset="45%" stop-color="#0AB8E0" />
+      <stop offset="100%" stop-color="#00D2A8" />
+    </linearGradient>
+
+    <linearGradient id="mf-right-grad" x1="80" y1="40" x2="80" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00CF9D" />
+      <stop offset="100%" stop-color="#00BC8E" />
+    </linearGradient>
+
+    <linearGradient id="mf-star-grad" x1="68" y1="6" x2="90" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8A3FFC" />
+      <stop offset="100%" stop-color="#574BE8" />
+    </linearGradient>
+  </defs>
+
+  <!-- Icon mark matching exact reference silhouette -->
+  <g transform="translate(2, 0)">
+    <path
+      d="M70 48 V79 C70 84.5 74.5 89 80 89 C85.5 89 90 84.5 90 79 V42 C84 44.5 76 47 70 48 Z"
+      fill="url(#mf-right-grad)"
+    />
+    <path
+      d="M12 79 V46 C12 34.5 21.5 28 31.5 28 C38.5 28 43.2 31.8 46.8 38.2 L55.5 54.5 C51.2 60 44.5 67.2 39.2 70.5 C36.2 66.8 33.4 62.6 31 58.2 V79 C31 84.5 26.8 89 21.5 89 C16.2 89 12 84.5 12 79 Z"
+      fill="url(#mf-left-grad)"
+    />
+    <path
+      d="M36 69.2 C43.5 75.5 52.8 73.2 58.2 65.5 C66.2 54.2 74.5 40.8 92 29.5 C77.5 31.2 64.5 39.5 53.8 53.2 C47.8 60.8 42.2 65.8 36 69.2 Z"
+      fill="url(#mf-ribbon-grad)"
+    />
+    <path
+      d="M80 6.5 L83.4 13.4 C83.8 14.2 84.5 14.7 85.4 14.8 L92.9 15.9 C94.6 16.2 95.3 18.2 94.1 19.4 L88.6 24.7 C88 25.3 87.7 26.2 87.9 27 L89.2 34.5 C89.5 36.2 87.7 37.5 86.2 36.7 L79.5 33.2 C78.7 32.8 77.8 32.8 77 33.2 L70.3 36.7 C68.8 37.5 67 36.2 67.3 34.5 L68.6 27 C68.8 26.2 68.5 25.3 67.9 24.7 L62.4 19.4 C61.2 18.2 61.9 16.2 63.6 15.9 L71.1 14.8 C72 14.7 72.7 14.2 73.1 13.4 L76.5 6.5 C77.2 5 79.3 5 80 6.5 Z"
+      fill="url(#mf-star-grad)"
+      transform="translate(15, 0) scale(0.82)"
+    />
+  </g>
+
+  <!-- MeritFlow wordmark with dotless i + purple star dot -->
+  <text
+    x="114"
+    y="78"
+    fill="url(#mf-word-grad)"
+    font-family="'Plus Jakarta Sans', 'Nunito', 'Quicksand', 'Inter', system-ui, -apple-system, sans-serif"
+    font-size="60"
+    font-weight="800"
+    letter-spacing="-1.6"
+  >Mer&#x0131;tFlow</text>
+
+  <!-- Star replacing the dot on the lowercase i -->
+  <path
+    d="M244.5 22 L246.8 26.7 L252 27.5 L248.2 31.1 L249.1 36.3 L244.5 33.8 L239.9 36.3 L240.8 31.1 L237 27.5 L242.2 26.7 L244.5 22 Z"
+    fill="#6A40F4"
+  />
+</svg>

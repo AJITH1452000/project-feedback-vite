@@ -17,7 +17,7 @@ export default function AppLayout() {
   const isDesktop = useMediaQuery(theme.breakpoints.up('lg'), { noSsr: true });
   const [navOpen, setNavOpen] = useState(false);
   const { pathname } = useLocation();
-  const { status, error, reload, live } = useData();
+  const { status, error, reload } = useData();
 
   useEffect(() => {
     setNavOpen(false);
@@ -58,14 +58,6 @@ export default function AppLayout() {
         </Box>
         <Box component="footer" sx={shell.footer}>
           <Typography variant="caption">© 2026 ProFeed · Project feedback system</Typography>
-          <Typography variant="caption" sx={shell.liveStatus}>
-            <Box component="span" sx={shell.liveDot(live === 'live' ? 'success' : 'warning')} />
-            {live === 'live'
-              ? 'Live · real-time updates on'
-              : live === 'offline'
-                ? 'Offline · reconnecting to server…'
-                : 'Connecting…'}
-          </Typography>
         </Box>
       </Box>
     </Box>
